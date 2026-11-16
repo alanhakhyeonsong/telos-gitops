@@ -1,0 +1,31 @@
+# Argo CD 자기 관리. 최초 설치는 부트스트랩이 같은 차트·버전·values 로 helm install 한다.
+# 부트스트랩은 이 파일에서 차트 버전을 읽으므로 버전은 여기 한 곳에서만 바꾼다.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: argocd
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  project: platform-mgmt
+  sources:
+    - repoURL: https://argoproj.github.io/argo-helm
+      chart: argo-cd
+      targetRevision: 10.18.0
+      helm:
+        releaseName: argocd
+        valueFiles:
+          - $values/clusters/mgmt/argocd/values.yaml
+    - repoURL: git@github.com:alanhakhyeonsong/telos-gitops.git
+      targetRevision: main
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+  syncPolicy:
+    automated:
+      prune: false          # 자기 자신을 지우는 사고를 막는다
+      selfHeal: true
+    syncOptions:
+      - ServerSideApply=true   # 큰 CRD 의 last-applied 주석 한도 회피

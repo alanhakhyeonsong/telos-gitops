@@ -1,0 +1,21 @@
+# CI 빌드 네임스페이스와 네트워크 경계 (design.md §3.6, §3.7, §6.1)
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: ci-namespace
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+spec:
+  project: platform-mgmt
+  source:
+    repoURL: git@github.com:alanhakhyeonsong/telos-gitops.git
+    targetRevision: main
+    path: clusters/mgmt/ci/manifests
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: ci
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

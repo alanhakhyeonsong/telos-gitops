@@ -1,0 +1,28 @@
+# Jenkins Controller + Kubernetes Plugin (design.md §3.2, §3.7). Agent 는 ci 네임스페이스에 빌드마다 생성
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: jenkins
+  namespace: argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  project: platform-mgmt
+  sources:
+    - repoURL: https://charts.jenkins.io
+      chart: jenkins
+      targetRevision: 5.13.3
+      helm:
+        releaseName: jenkins
+        valueFiles:
+          - $values/clusters/mgmt/jenkins/values.yaml
+    - repoURL: git@github.com:alanhakhyeonsong/telos-gitops.git
+      targetRevision: main
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: jenkins
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true

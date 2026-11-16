@@ -1,0 +1,29 @@
+# Argo CD (Management). 로컬 프로필 기준 최소 구성. 접근은 port-forward (외부 노출은 미결정, §8.2)
+global:
+  nodeSelector:
+    workload: platform
+dex:
+  enabled: false            # SSO 는 5단계 Keycloak (ADR 0005)
+notifications:
+  enabled: false            # 포털 연동 시 켠다 (§3.11.3)
+applicationSet:
+  replicas: 1
+redis:
+  resources:
+    requests: { cpu: 50m, memory: 64Mi }
+    limits: { memory: 128Mi }
+controller:
+  resources:
+    requests: { cpu: 250m, memory: 256Mi }
+    limits: { memory: 768Mi }
+repoServer:
+  resources:
+    requests: { cpu: 100m, memory: 128Mi }
+    limits: { memory: 512Mi }
+server:
+  resources:
+    requests: { cpu: 50m, memory: 64Mi }
+    limits: { memory: 256Mi }
+configs:
+  params:
+    server.insecure: true   # TLS 는 앞단 Gateway 가 종단한다 (외부 노출 결정 후). 지금은 port-forward 전용

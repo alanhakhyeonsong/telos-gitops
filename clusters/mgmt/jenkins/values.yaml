@@ -1,0 +1,65 @@
+# Jenkins (Management). 접근은 port-forward (외부 노출은 미결정, §8.2). GitHub 연동은 소스 저장소 연결 시 추가
+controller:
+  numExecutors: 0                       # 내장 노드에서 빌드하지 않는다
+  nodeSelector:
+    workload: platform
+  resources:
+    requests: { cpu: 500m, memory: 1Gi }
+    limits: { memory: 2Gi }
+  javaOpts: "-Xms512m -Xmx1g"
+  admin:
+    createSecret: false                 # 부트스트랩(Ansible)이 만든 jenkins-admin Secret 을 쓴다
+    existingSecret: jenkins-admin
+  installPlugins:
+    - kubernetes:4560.vc25b_83890c34
+    - workflow-aggregator:608.v67378e9d3db_1
+    - git:5.11.0
+    - configuration-as-code:2147.v8a_8d38668c72
+    - job-dsl:3732.v9a_c49a_61a_313
+  JCasC:
+    configScripts:
+      # 2단계 검증용 Job (scripts/verify-stage2.sh 가 실행). 사용자 Job 은 Job DSL 정의 PR 로 추가한다 (ADR 0007)
+      # JCasC 는 ${...} 를 변수 치환하므로 Job 스크립트에 ${ 를 쓰지 않는다
+      verify-jobs: |
+        jobs:
+          - script: |
+              folder('telos-verify')
+              def agentPod = { String body -> "podTemplate(inheritFrom: 'default') { node(POD_LABEL) { " + body + " } }" }
+              pipelineJob('telos-verify/success') {
+                definition { cps { sandbox(true); script(agentPod("sh 'echo telos-ok'")) } }
+              }
+              pipelineJob('telos-verify/failure') {
+                definition { cps { sandbox(true); script(agentPod("sh 'exit 1'")) } }
+              }
+              pipelineJob('telos-verify/sleep') {
+                definition { cps { sandbox(true); script(agentPod("sh 'sleep 45'")) } }
+              }
+              pipelineJob('telos-verify/reachability') {
+                parameters { stringParam('ALPHA_API', '', '대상 클러스터 API host:port') }
+                definition { cps { sandbox(true); script(agentPod('''sh 'probe() { if timeout 5 bash -c "</dev/tcp/$1/$2" 2>/dev/null; then echo "OPEN $1:$2"; else echo "BLOCKED $1:$2"; fi; }; probe "$(echo "$ALPHA_API" | cut -d: -f1)" "$(echo "$ALPHA_API" | cut -d: -f2)"; probe kubernetes.default.svc 443; probe argocd-server.argocd.svc 80; probe jenkins.jenkins.svc 8080; probe github.com 443; if [ -e /var/run/secrets/kubernetes.io/serviceaccount/token ]; then echo "SA_TOKEN mounted"; else echo "SA_TOKEN absent"; fi''')) } }
+              }
+agent:
+  namespace: ci
+  containerCap: 1                       # 동시 빌드 1 (design.md §3.7)
+  podRetention: Never
+  idleMinutes: 0
+  nodeSelector:
+    workload: ci-build
+  resources:
+    requests: { cpu: 200m, memory: 256Mi }
+    limits: { memory: 512Mi }
+  yamlMergeStrategy: merge
+  yamlTemplate: |-
+    apiVersion: v1
+    kind: Pod
+    spec:
+      automountServiceAccountToken: false   # Agent 는 Kubernetes API 를 쓰지 않는다
+      tolerations:
+        - key: dedicated
+          operator: Equal
+          value: ci-build
+          effect: NoSchedule
+persistence:
+  size: 8Gi
+rbac:
+  readSecrets: false

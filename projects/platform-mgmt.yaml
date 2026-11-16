@@ -1,0 +1,32 @@
+# Management 플랫폼 도구 전용 AppProject (design.md §3.4, ADR 0004·0007)
+# 부트스트랩(Ansible)이 처음 한 번 적용하고, 이후 clusters/mgmt/projects Application 이 관리한다.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: platform-mgmt
+  namespace: argocd
+spec:
+  description: Management 클러스터 플랫폼 도구 (Argo CD, CI 등)
+  sourceRepos:
+    - git@github.com:alanhakhyeonsong/telos-gitops.git
+    - https://argoproj.github.io/argo-helm
+    - https://charts.jenkins.io
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: argocd
+    - server: https://kubernetes.default.svc
+      namespace: jenkins
+    - server: https://kubernetes.default.svc
+      namespace: ci
+  # 플랫폼 도구에 필요한 클러스터 범위 리소스만 연다
+  clusterResourceWhitelist:
+    - group: apiextensions.k8s.io
+      kind: CustomResourceDefinition
+    - group: rbac.authorization.k8s.io
+      kind: ClusterRole
+    - group: rbac.authorization.k8s.io
+      kind: ClusterRoleBinding
+    - group: ""
+      kind: Namespace
+  orphanedResources:
+    warn: true

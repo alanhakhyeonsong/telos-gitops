@@ -1,0 +1,23 @@
+# Management 루트 Application (app-of-apps).
+# 부트스트랩(Ansible)이 한 번 적용한다. clusters/mgmt/*/application.yaml 만 모아 동기화한다.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: root-mgmt
+  namespace: argocd
+spec:
+  project: platform-mgmt
+  source:
+    repoURL: git@github.com:alanhakhyeonsong/telos-gitops.git
+    targetRevision: main
+    path: clusters/mgmt
+    directory:
+      recurse: true
+      include: "*/application.yaml"
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: argocd
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
