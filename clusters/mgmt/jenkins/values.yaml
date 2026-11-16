@@ -12,14 +12,63 @@ controller:
   admin:
     createSecret: false                 # 부트스트랩(Ansible)이 만든 jenkins-admin Secret 을 쓴다
     existingSecret: jenkins-admin
+  # design.md §3.7.2 플러그인 기준. Jenkins 2.580.2 LTS 업데이트 센터의 호환 버전으로 고정한다
   installPlugins:
+    # 실행 기반
     - kubernetes:4560.vc25b_83890c34
     - workflow-aggregator:608.v67378e9d3db_1
+    - workflow-multibranch:842.v3a_b_59b_57b_e6e
     - git:5.11.0
+    - github-branch-source:1986.v801e40614d00
     - configuration-as-code:2147.v8a_8d38668c72
     - job-dsl:3732.v9a_c49a_61a_313
+    - credentials-binding:728.v902a_273b_8947
+    - ssh-credentials:372.va_250881b_08cd
+    # 운영자 가시성
+    - pipeline-graph-view:1053.v9df19e6ceed2
+    - timestamper:1.30
+    - ansicolor:542.v03d235fee02d
+    - junit:1458.1460.vd53b_087eeb_2c
+    - coverage:4.3571.v6574b_b_c580b_b_
+    - warnings-ng:13.10365.v85cd7a_c8110b_
+    # 운영·관측
+    - prometheus:873.v054598e6e84d
+    - opentelemetry:3.1605.v37c3e29857e5
+    - build-discarder:158.vce570d01ce4c
+    # 보안
+    - matrix-auth:3.3
+    - oic-auth:4.731.v4932b_506e767
+    # 파이프라인 도구
+    - pipeline-utility-steps:3.810.va_7672d206740
+  # [임시, 팀 단위] 소스 저장소 deploy key. telos-platform 의 make configure 가 Secret 을 만든다 (ADR 0007).
+  # 자격 증명이 시스템 범위라 모든 폴더가 볼 수 있다. 5단계 프로비저너가 폴더 범위 자격 증명으로 옮긴다
+  additionalExistingSecrets:
+    - name: scm-team-sample-sample-app
+      keyName: ssh-privatekey
   JCasC:
     configScripts:
+      # 소스 저장소 연결 (JCasC 변수 치환으로 마운트된 Secret 을 읽는다. 이 블록에서만 ${...} 를 쓴다)
+      scm: |
+        credentials:
+          system:
+            domainCredentials:
+              - credentials:
+                  - basicSSHUserPrivateKey:
+                      scope: GLOBAL
+                      id: scm-team-sample-sample-app
+                      description: "team-sample/sample-app read-only deploy key (temporary)"
+                      username: git
+                      privateKeySource:
+                        directEntry:
+                          privateKey: "${scm-team-sample-sample-app-ssh-privatekey}"
+        security:
+          gitHostKeyVerificationConfiguration:
+            sshHostKeyVerificationStrategy:
+              manuallyProvidedKeyVerificationStrategy:
+                approvedHostKeys: |
+                github.com ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIOMqqnkVzrm0SdG6UOoqKLsabgH5C9okWi0dh2l9GKJl
+                github.com ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBEmKSENjQEezOmxkZMy7opKgwFB9nkt5YRrYMjNuG5N87uRgg6CLrbo5wAdT/y6v0mKV0U2w0WZ2YB/++Tpockg=
+                github.com ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABgQCj7ndNxQowgcQnjshcLrqPEiiphnt+VTTvDP6mHBL9j1aNUkY4Ue1gvwnGLVlOhGeYrnZaMgRK6+PKCUXaDbC7qtbW8gIkhL7aGCsOr/C56SJMy/BCZfxd1nWzAOxSDPgVsmerOBYfNqltV9/hWCqBywINIR+5dIg6JTJ72pcEpEjcYgXkE2YEFXV1JHnsKgbLWNlhScqb2UmyRkQyytRLtL+38TGxkxCflmO+5Z8CSSNY7GidjMIZ7Q4zMjA2n1nGrlTDkzwDCsw+wqFPGQA179cnfGWOWRVruj16z6XyvxvjJwbz0wQZ75XK5tKSb7FNyeIEs4TT4jk+S4dhPeAUC5y+bDYirYgM4GC7uEnztnZyaVWQ7B381AK4Qdrwt51ZqExKbQpTUNn+EjqoTwvqNj4kqx5QUCI0ThS/YkOxJCXmPUWZbhjpCg56i+2aB6CmK2JGhn57K5mj0MNdBXA4/WnwH6XoPWJzK5Nyu2zB3nAZp+S5hpQs+p1vN1/wsjk=
       # 2단계 검증용 Job (scripts/verify-stage2.sh 가 실행). 사용자 Job 은 Job DSL 정의 PR 로 추가한다 (ADR 0007)
       # JCasC 는 ${...} 를 변수 치환하므로 Job 스크립트에 ${ 를 쓰지 않는다.
       # 셸 명령의 닫는 ' 와 Groovy ''' 사이에는 공백을 둔다 ('''' 는 문자열을 일찍 닫는다)
@@ -52,6 +101,21 @@ controller:
               tenantFolder('team-sample', 'build-team-sample')
               pipelineJob('team-sample/telos-verify-own-cloud') {
                 definition { cps { sandbox(true); script(agentPod('build-team-sample', "sh 'sleep 20'")) } }
+              }
+              // 테넌트 team-sample 의 앱 파이프라인 (Jenkinsfile 은 소스 저장소에 있다)
+              pipelineJob('team-sample/sample-app') {
+                definition {
+                  cpsScm {
+                    lightweight(true)
+                    scriptPath('Jenkinsfile')
+                    scm {
+                      git {
+                        remote { url('git@github.com:alanhakhyeonsong/telos-sample-app.git'); credentials('scm-team-sample-sample-app') }
+                        branch('*/main')
+                      }
+                    }
+                  }
+                }
               }
               pipelineJob('team-sample/telos-verify-other-cloud') {
                 definition { cps { sandbox(true); script(agentPod('build-platform', "sh 'echo should-not-run'")) } }

@@ -35,9 +35,9 @@ spec:
         maxDuration: 3m
     syncOptions:
       - CreateNamespace=true
-  # 네임스페이스 라벨 (design.md §3.15.1)
-  managedNamespaceMetadata:
-    labels:
-      telos.io/tenant: platform
-      telos.io/purpose: platform-tool
-      telos.io/capability: ingress-gateway
+    # 네임스페이스 라벨 (design.md §3.15.1)
+    managedNamespaceMetadata:
+      labels:
+        telos.io/tenant: platform
+        telos.io/purpose: platform-tool
+        telos.io/capability: ingress-gateway

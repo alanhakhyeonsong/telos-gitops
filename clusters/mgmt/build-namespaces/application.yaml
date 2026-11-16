@@ -34,6 +34,9 @@ spec:
               requestsCpu: "{{ .build.quota.requestsCpu }}"
               requestsMemory: "{{ .build.quota.requestsMemory }}"
               limitsMemory: "{{ .build.quota.limitsMemory }}"
+            # 레지스트리는 엣지 프록시 주소로 닿는다 (로컬 프로필, design.md §6.1.1)
+            privateEgress:
+              - { name: container-registry, cidr: 172.30.255.250/32, port: 443 }
       destination:
         server: https://kubernetes.default.svc
         namespace: "telos-build-{{ .id }}"

@@ -16,6 +16,9 @@ quota:
 defaults:
   requests: { cpu: 200m, memory: 256Mi }
   limits: { memory: 512Mi }
+# 사설 대역에 있는 역할 서비스(레지스트리 등)로 가는 송신 허용. 클러스터별 값 (design.md §3.16.2)
+privateEgress: []
+#  - { name: container-registry, cidr: 172.30.255.250/32, port: 443 }
 # 공인 인터넷만 허용할 때 제외할 사설·링크 로컬 대역
 privateCidrs:
   - 10.0.0.0/8

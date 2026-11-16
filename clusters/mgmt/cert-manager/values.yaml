@@ -1,6 +1,9 @@
 crds:
   enabled: true
 global:
+  # 리더 선출 Role 을 kube-system 이 아니라 자기 네임스페이스에 둔다 (AppProject 목적지 밖으로 나가지 않게)
+  leaderElection:
+    namespace: telos-cert-manager
   nodeSelector:
     workload: platform
 resources:
