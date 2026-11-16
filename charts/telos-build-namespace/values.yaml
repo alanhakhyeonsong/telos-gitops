@@ -1,0 +1,24 @@
+# 테넌트 ID (필수). ApplicationSet 이 tenants/<id>.yaml 에서 넣는다
+tenant: ""
+# 빌드 Agent 가 붙는 CI 엔진 Controller (역할 ci-engine, design.md §3.16)
+ciEngine:
+  namespace: telos-jenkins
+  podLabels:
+    app.kubernetes.io/component: jenkins-controller
+  ports: [8080, 50000]
+quota:
+  pods: "4"
+  requestsCpu: "4"
+  requestsMemory: 6Gi
+  limitsMemory: 10Gi
+# 컨테이너가 자원 값을 안 쓰면 넣는 기본값 (ResourceQuota 가 있으면 값이 반드시 필요하다)
+defaults:
+  requests: { cpu: 200m, memory: 256Mi }
+  limits: { memory: 512Mi }
+# 공인 인터넷만 허용할 때 제외할 사설·링크 로컬 대역
+privateCidrs:
+  - 10.0.0.0/8
+  - 172.16.0.0/12
+  - 192.168.0.0/16
+  - 100.64.0.0/10
+  - 169.254.0.0/16

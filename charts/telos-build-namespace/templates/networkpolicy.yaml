@@ -1,10 +1,10 @@
-# ci 네임스페이스는 기본 차단 후 필요한 경로만 연다 (design.md §6.1).
-# Agent → 대상 클러스터 API, Management API, 플랫폼 서비스(Argo CD 등)는 사설 대역 차단으로 막힌다.
+# 빌드 네임스페이스는 기본 차단 후 필요한 경로만 연다 (design.md §6.1).
+# 다른 테넌트 빌드 네임스페이스, 대상 클러스터 API, Management API, 플랫폼 서비스는 사설 대역 차단으로 막힌다.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
   name: default-deny
-  namespace: ci
+  namespace: {{ include "build.namespace" . }}
 spec:
   podSelector: {}
   policyTypes: ["Ingress", "Egress"]
@@ -13,7 +13,7 @@ apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
   name: allow-dns
-  namespace: ci
+  namespace: {{ include "build.namespace" . }}
 spec:
   podSelector: {}
   policyTypes: ["Egress"]
@@ -32,8 +32,8 @@ spec:
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
-  name: allow-jenkins-controller
-  namespace: ci
+  name: allow-ci-engine
+  namespace: {{ include "build.namespace" . }}
 spec:
   podSelector: {}
   policyTypes: ["Egress"]
@@ -41,21 +41,22 @@ spec:
     - to:
         - namespaceSelector:
             matchLabels:
-              kubernetes.io/metadata.name: jenkins
+              kubernetes.io/metadata.name: {{ .Values.ciEngine.namespace }}
           podSelector:
             matchLabels:
-              app.kubernetes.io/component: jenkins-controller
+              {{- toYaml .Values.ciEngine.podLabels | nindent 14 }}
       ports:
-        - { protocol: TCP, port: 8080 }
-        - { protocol: TCP, port: 50000 }
+        {{- range .Values.ciEngine.ports }}
+        - { protocol: TCP, port: {{ . }} }
+        {{- end }}
 ---
-# 공인 인터넷(GitHub, 의존성 저장소)만 허용. 사설·링크 로컬 대역은 모두 제외한다.
-# 레지스트리(Harbor)처럼 사설 대역에 있는 대상은 3단계에서 개별 규칙으로 연다.
+# 공인 인터넷(GitHub, 의존성 저장소)만 허용. 사설 대역의 역할 서비스(레지스트리, 패키지 저장소)는
+# telos.io/capability 라벨 기반 규칙으로 따로 연다 (design.md §3.16.2, 해당 역할을 켤 때 추가)
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
   name: allow-public-internet
-  namespace: ci
+  namespace: {{ include "build.namespace" . }}
 spec:
   podSelector: {}
   policyTypes: ["Egress"]
@@ -64,8 +65,4 @@ spec:
         - ipBlock:
             cidr: 0.0.0.0/0
             except:
-              - 10.0.0.0/8
-              - 172.16.0.0/12
-              - 192.168.0.0/16
-              - 100.64.0.0/10
-              - 169.254.0.0/16
+              {{- toYaml .Values.privateCidrs | nindent 14 }}

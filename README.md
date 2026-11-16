@@ -9,8 +9,10 @@ telos-gitops/
 ├── bootstrap/                 # app-of-apps 루트 Application
 ├── projects/                  # AppProject (Application 보다 먼저 적용)
 ├── iam/                       # Telos 정책과 바인딩 (설계서 §3.13.4). 비밀값 없음
+├── tenants/                   # 테넌트 원본 (ADR 0008). 파일 하나 = 테넌트 하나
 ├── charts/
-│   └── telos-app/             # Telos 표준 앱 차트 (사용자 앱 공용)
+│   ├── telos-app/             # Telos 표준 앱 차트 (사용자 앱 공용)
+│   └── telos-build-namespace/ # 테넌트 빌드 네임스페이스 (ApplicationSet 이 사용)
 └── clusters/
     ├── mgmt/                  # Management 플랫폼 앱 (Argo CD, Jenkins 등)
     │   └── <tool>/

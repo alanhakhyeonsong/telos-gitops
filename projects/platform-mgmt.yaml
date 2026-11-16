@@ -4,20 +4,21 @@ apiVersion: argoproj.io/v1alpha1
 kind: AppProject
 metadata:
   name: platform-mgmt
-  namespace: argocd
+  namespace: telos-argocd
 spec:
-  description: Management 클러스터 플랫폼 도구 (Argo CD, CI 등)
+  description: Management 클러스터 플랫폼 도구와 테넌트 빌드 네임스페이스
   sourceRepos:
     - git@github.com:alanhakhyeonsong/telos-gitops.git
     - https://argoproj.github.io/argo-helm
     - https://charts.jenkins.io
+  # 네임스페이스 규칙: design.md §3.15.1 (ADR 0008)
   destinations:
     - server: https://kubernetes.default.svc
-      namespace: argocd
+      namespace: telos-argocd
     - server: https://kubernetes.default.svc
-      namespace: jenkins
+      namespace: telos-jenkins
     - server: https://kubernetes.default.svc
-      namespace: ci
+      namespace: "telos-build-*"
   # 플랫폼 도구에 필요한 클러스터 범위 리소스만 연다
   clusterResourceWhitelist:
     - group: apiextensions.k8s.io

@@ -37,10 +37,10 @@ controller:
               }
               pipelineJob('telos-verify/reachability') {
                 parameters { stringParam('ALPHA_API', '', '대상 클러스터 API host:port') }
-                definition { cps { sandbox(true); script(agentPod('''sh 'probe() { if timeout 5 bash -c "</dev/tcp/$1/$2" 2>/dev/null; then echo "OPEN $1:$2"; else echo "BLOCKED $1:$2"; fi; }; probe "$(echo "$ALPHA_API" | cut -d: -f1)" "$(echo "$ALPHA_API" | cut -d: -f2)"; probe kubernetes.default.svc 443; probe argocd-server.argocd.svc 80; probe jenkins.jenkins.svc 8080; probe github.com 443; if [ -e /var/run/secrets/kubernetes.io/serviceaccount/token ]; then echo "SA_TOKEN mounted"; else echo "SA_TOKEN absent"; fi' ''')) } }
+                definition { cps { sandbox(true); script(agentPod('''sh 'probe() { if timeout 5 bash -c "</dev/tcp/$1/$2" 2>/dev/null; then echo "OPEN $1:$2"; else echo "BLOCKED $1:$2"; fi; }; probe "$(echo "$ALPHA_API" | cut -d: -f1)" "$(echo "$ALPHA_API" | cut -d: -f2)"; probe kubernetes.default.svc 443; probe argocd-server.telos-argocd.svc 80; probe jenkins.telos-jenkins.svc 8080; probe github.com 443; if [ -e /var/run/secrets/kubernetes.io/serviceaccount/token ]; then echo "SA_TOKEN mounted"; else echo "SA_TOKEN absent"; fi' ''')) } }
               }
 agent:
-  namespace: ci
+  namespace: telos-build-platform        # 테넌트 platform 의 빌드 네임스페이스 (ADR 0008)
   containerCap: 1                       # 동시 빌드 1 (design.md §3.7)
   podRetention: Never
   idleMinutes: 0

@@ -4,7 +4,7 @@ apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
   name: argocd
-  namespace: argocd
+  namespace: telos-argocd
   annotations:
     argocd.argoproj.io/sync-wave: "-1"
 spec:
@@ -22,7 +22,7 @@ spec:
       ref: values
   destination:
     server: https://kubernetes.default.svc
-    namespace: argocd
+    namespace: telos-argocd
   syncPolicy:
     automated:
       prune: false          # 자기 자신을 지우는 사고를 막는다

@@ -4,7 +4,7 @@ apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
   name: root-mgmt
-  namespace: argocd
+  namespace: telos-argocd
 spec:
   project: platform-mgmt
   source:
@@ -16,7 +16,7 @@ spec:
       include: "*/application.yaml"
   destination:
     server: https://kubernetes.default.svc
-    namespace: argocd
+    namespace: telos-argocd
   syncPolicy:
     automated:
       prune: true
