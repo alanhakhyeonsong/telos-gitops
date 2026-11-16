@@ -1,0 +1,5 @@
+apiVersion: v2
+name: telos-tenant
+description: 테넌트 배포 경계. AppProject tenant-<id> 와 앱 ApplicationSet (design.md §3.4, §3.5, ADR 0012)
+type: application
+version: 0.1.0

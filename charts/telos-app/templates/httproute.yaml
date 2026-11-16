@@ -16,9 +16,10 @@ metadata:
     {{- include "telos-app.labels" . | nindent 4 }}
 spec:
   parentRefs:
+    # sectionName 을 지정하지 않는다. 대상 클러스터 Gateway 는 테넌트마다 리스너(*.<tenant>.<appsDomain>)를 두고,
+    # 리스너가 자기 테넌트 네임스페이스의 라우트만 받는다 (allowedRoutes). 호스트 이름이 맞는 리스너에 붙는다
     - name: {{ $v.route.gateway }}
       namespace: {{ $v.route.gatewayNamespace }}
-      sectionName: https
   hostnames:
     {{- toYaml $hosts | nindent 4 }}
   rules:

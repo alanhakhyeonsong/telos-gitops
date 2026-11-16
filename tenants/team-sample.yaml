@@ -7,3 +7,6 @@ build:
     requestsCpu: "2"
     requestsMemory: 3Gi
     limitsMemory: 5Gi
+# 테넌트 GitOps 저장소 (ADR 0012). ApplicationSet tenant-gitops 가 AppProject tenant-<id> 와 앱 ApplicationSet 을 만든다.
+# 저장소 접근 키는 make configure 가 만든다 (5단계 전 임시, ADR 0007)
+gitopsRepo: git@github.com:alanhakhyeonsong/telos-gitops-team-sample.git

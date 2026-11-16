@@ -1,0 +1,64 @@
+# 테넌트 앱 Application: 테넌트 저장소 apps/*/app.yaml × app.yaml 의 environments (design.md §3.5, §4.3)
+# 프로젝트는 tenant-__TENANT__ 로 고정한다. 테넌트 저장소 내용으로 프로젝트·저장소·네임스페이스 접두사를 바꿀 수 없다
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: tenant-__TENANT__-apps
+  namespace: telos-argocd
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+  generators:
+    - matrix:
+        generators:
+          - git:
+              repoURL: __GITOPS_REPO__
+              revision: main
+              files:
+                - path: "apps/*/app.yaml"
+          - list:
+              elementsYaml: "{{ .environments | toJson }}"
+  template:
+    metadata:
+      # 디렉토리 이름이 앱 이름이다
+      name: "__TENANT__-{{ index .path.segments 1 }}-{{ .clusterId }}"
+      namespace: telos-argocd
+      labels:
+        telos.io/tenant: __TENANT__
+        telos.io/app: "{{ index .path.segments 1 }}"
+        telos.io/cluster-id: "{{ .clusterId }}"
+    spec:
+      project: tenant-__TENANT__
+      sources:
+        - repoURL: __CHART_REPO__
+          chart: telos-app
+          targetRevision: "{{ .chart.version }}"
+          helm:
+            releaseName: "{{ index .path.segments 1 }}"
+            ignoreMissingValueFiles: true
+            valueFiles:
+              - "$values/apps/{{ index .path.segments 1 }}/values.yaml"
+              - "$values/apps/{{ index .path.segments 1 }}/envs/{{ .clusterId }}/values.yaml"
+              - "$values/apps/{{ index .path.segments 1 }}/envs/{{ .clusterId }}/values-image.yaml"
+            # 플랫폼 주입 값 (테넌트가 덮어쓸 수 없다, ADR 0014)
+            parameters:
+              - { name: global.tenant, value: __TENANT__ }
+              - { name: global.app, value: "{{ index .path.segments 1 }}" }
+              - { name: global.clusterId, value: "{{ .clusterId }}" }
+              - { name: global.appsDomain, value: __APPS_DOMAIN__ }
+        - repoURL: __GITOPS_REPO__
+          targetRevision: main
+          ref: values
+      destination:
+        name: "{{ .clusterId }}"
+        namespace: "app-__TENANT__-{{ index .path.segments 1 }}"
+      syncPolicy:
+        automated:
+          prune: true
+          selfHeal: true
+        retry:
+          limit: 5
+          backoff: { duration: 10s, factor: 2, maxDuration: 3m }
+        # 네임스페이스는 플랫폼이 만든다 (라벨, pull secret, 쿼터, NetworkPolicy). CreateNamespace 를 쓰지 않는다
+        syncOptions:
+          - PruneLast=true

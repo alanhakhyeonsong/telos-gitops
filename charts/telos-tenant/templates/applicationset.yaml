@@ -1,0 +1,8 @@
+{{- if .Values.gitopsRepo }}
+{{- /* ApplicationSet 본문은 Argo CD goTemplate({{ }})을 쓰므로 Helm 이 해석하지 않게 files/ 에 두고 자리표시만 바꾼다 */}}
+{{ .Files.Get "files/applicationset.yaml"
+   | replace "__TENANT__" .Values.tenant
+   | replace "__GITOPS_REPO__" .Values.gitopsRepo
+   | replace "__CHART_REPO__" .Values.chartRepo
+   | replace "__APPS_DOMAIN__" .Values.appsDomain }}
+{{- end }}

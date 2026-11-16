@@ -1,0 +1,34 @@
+{{- if .Values.gitopsRepo }}
+# 테넌트 배포 경계 (design.md §3.4). 클러스터 범위 리소스 금지, 표준 앱 차트가 만드는 kind 만 허용 (§3.5.1, ADR 0014)
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: tenant-{{ .Values.tenant }}
+  namespace: telos-argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  description: 테넌트 {{ .Values.tenant }} 사용자 애플리케이션
+  sourceRepos:
+    - {{ .Values.gitopsRepo }}
+    - {{ .Values.chartRepo }}
+  destinations:
+    {{- range .Values.targetClusters }}
+    - name: {{ . }}
+      namespace: app-{{ $.Values.tenant }}-*
+    {{- end }}
+  clusterResourceWhitelist: []
+  namespaceResourceWhitelist:
+    - { group: apps, kind: Deployment }
+    - { group: batch, kind: CronJob }
+    - { group: "", kind: Service }
+    - { group: "", kind: ConfigMap }
+    - { group: "", kind: ServiceAccount }
+    - { group: gateway.networking.k8s.io, kind: HTTPRoute }
+    - { group: autoscaling, kind: HorizontalPodAutoscaler }
+    - { group: policy, kind: PodDisruptionBudget }
+    - { group: external-secrets.io, kind: ExternalSecret }
+    - { group: monitoring.coreos.com, kind: PodMonitor }
+  orphanedResources:
+    warn: true
+{{- end }}

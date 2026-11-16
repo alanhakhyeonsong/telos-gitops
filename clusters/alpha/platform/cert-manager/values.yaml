@@ -1,0 +1,17 @@
+# alpha cert-manager (Gateway 인증서 발급). 노드가 하나라 nodeSelector 를 두지 않는다
+crds:
+  enabled: true
+global:
+  leaderElection:
+    namespace: telos-cert-manager
+resources:
+  requests: { cpu: 20m, memory: 64Mi }
+  limits: { memory: 256Mi }
+webhook:
+  resources:
+    requests: { cpu: 10m, memory: 32Mi }
+    limits: { memory: 128Mi }
+cainjector:
+  resources:
+    requests: { cpu: 10m, memory: 64Mi }
+    limits: { memory: 256Mi }

@@ -5,6 +5,7 @@ metadata:
 spec:
   controllerName: {{ .Values.gatewayClass.controllerName }}
 {{- range $name, $gw := .Values.gateways }}
+{{- if $gw.hostnames }}
 ---
 apiVersion: cert-manager.io/v1
 kind: Certificate
@@ -20,6 +21,25 @@ spec:
     name: telos-ca
   dnsNames:
     {{- toYaml $gw.hostnames | nindent 4 }}
+{{- end }}
+{{- /* 테넌트 리스너: 대상 클러스터 public Gateway 에서 테넌트마다 *.<tenant>.<appsDomain> 리스너를 둔다 (design.md §6.1.1) */}}
+{{- range $t := ($gw.tenantListeners | default dict).tenants }}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: {{ $name }}-{{ $t }}-tls
+  namespace: {{ $.Release.Namespace }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  secretName: {{ $name }}-{{ $t }}-tls
+  issuerRef:
+    kind: ClusterIssuer
+    name: telos-ca
+  dnsNames:
+    - {{ printf "*.%s.%s" $t $gw.tenantListeners.domain | quote }}
+{{- end }}
 ---
 apiVersion: gateway.networking.k8s.io/v1
 kind: Gateway
@@ -29,6 +49,7 @@ metadata:
 spec:
   gatewayClassName: {{ $.Values.gatewayClass.name }}
   listeners:
+    {{- if $gw.hostnames }}
     - name: https
       protocol: HTTPS
       port: {{ $gw.port }}
@@ -44,4 +65,24 @@ spec:
               - key: telos.io/purpose
                 operator: In
                 values: {{ toJson $gw.allowedPurposes }}
+    {{- end }}
+    {{- range $t := ($gw.tenantListeners | default dict).tenants }}
+    # 테넌트 {{ $t }}: 자기 테넌트 앱 네임스페이스의 라우트만 붙는다 (ADR 0008)
+    - name: tenant-{{ $t }}
+      protocol: HTTPS
+      port: {{ $gw.port }}
+      hostname: {{ printf "*.%s.%s" $t $gw.tenantListeners.domain | quote }}
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - name: {{ $name }}-{{ $t }}-tls
+      allowedRoutes:
+        kinds: [{ kind: HTTPRoute }]
+        namespaces:
+          from: Selector
+          selector:
+            matchLabels:
+              telos.io/tenant: {{ $t }}
+              telos.io/purpose: app
+    {{- end }}
 {{- end }}

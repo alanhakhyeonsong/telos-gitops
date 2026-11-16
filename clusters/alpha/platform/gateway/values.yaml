@@ -1,0 +1,12 @@
+# alpha public Gateway (design.md §6.1.1). 사용자 앱 전용, 테넌트마다 리스너 *.<tenant>.apps.telos.internal.
+# 테넌트 목록은 make configure 가 telos-gitops tenants/*.yaml 에서 넣는다 (gateways.public.tenantListeners.tenants)
+domain: telos.internal
+issuer:
+  caSecret: telos-ca
+gateways:
+  public:
+    port: 443
+    tenantListeners:
+      domain: apps.telos.internal
+      tenants: []
+routes: []

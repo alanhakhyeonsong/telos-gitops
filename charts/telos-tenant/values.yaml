@@ -1,0 +1,7 @@
+tenant: ""            # 테넌트 ID (tenants/<id>.yaml)
+gitopsRepo: ""        # 테넌트 GitOps 저장소. 비어 있으면 아무것도 만들지 않는다 (앱이 없는 테넌트)
+# 표준 앱 차트 OCI 저장소 (역할 container-registry, ADR 0014)
+chartRepo: harbor.telos.internal/telos-charts
+appsDomain: apps.telos.internal
+# 앱이 배포될 수 있는 대상 클러스터 (Argo CD 클러스터 Secret 이름 = CLUSTER_ID)
+targetClusters: [alpha]
