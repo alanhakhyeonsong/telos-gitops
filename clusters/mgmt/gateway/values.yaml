@@ -1,0 +1,28 @@
+# 클러스터 mgmt (로컬 프로필 도메인 telos.internal)
+domain: telos.internal
+issuer:
+  # 프로필 CA. 부트스트랩이 telos-cert-manager/telos-ca Secret 을 만든다
+  caSecret: telos-ca
+gateways:
+  public:
+    port: 443
+    hostnames: ["*.telos.internal", "telos.internal"]
+    allowedPurposes: [app, portal, identity]
+  ops:
+    port: 8443
+    hostnames: ["*.ops.telos.internal", "harbor.telos.internal"]
+    allowedPurposes: [platform-tool]
+# 플랫폼 도구 라우트 (ops). Harbor 는 Harbor 차트가 스스로 라우트를 만든다
+routes:
+  - name: argocd
+    gateway: ops
+    namespace: telos-argocd
+    hostname: argocd.ops.telos.internal
+    service: argocd-server
+    port: 80
+  - name: jenkins
+    gateway: ops
+    namespace: telos-jenkins
+    hostname: jenkins.ops.telos.internal
+    service: jenkins
+    port: 8080

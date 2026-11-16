@@ -25,5 +25,12 @@ server:
     requests: { cpu: 50m, memory: 64Mi }
     limits: { memory: 256Mi }
 configs:
+  # 공개 OCI Helm 저장소 (자격 증명 없음). Envoy Gateway 차트
+  repositories:
+    envoyproxy-oci:
+      name: envoyproxy
+      type: helm
+      url: docker.io/envoyproxy
+      enableOCI: "true"
   params:
     server.insecure: true   # TLS 는 앞단 Gateway 가 종단한다 (외부 노출 결정 후). 지금은 port-forward 전용

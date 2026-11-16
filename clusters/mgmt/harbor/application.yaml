@@ -1,0 +1,48 @@
+# Harbor: 역할 container-registry 의 구현체, placement in-cluster (ADR 0011). ops Gateway 뒤 harbor.telos.internal
+# [임시] arm64 공식 이미지는 v2.16.0 부터인데 공식 차트는 1.19.4(Harbor 2.15) 까지라 이미지 태그를 덮어쓰고,
+# 2.16 에서 Redis 가 Valkey 로 바뀌어 캐시를 외부 Valkey(manifests/)로 둔다. 2.16 용 차트가 나오면 걷어낸다
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: harbor
+  namespace: telos-argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+spec:
+  project: platform-mgmt
+  sources:
+    - repoURL: https://helm.goharbor.io
+      chart: harbor
+      targetRevision: 1.19.4
+      helm:
+        releaseName: harbor
+        valueFiles:
+          - $values/clusters/mgmt/harbor/values.yaml
+    - repoURL: git@github.com:alanhakhyeonsong/telos-gitops.git
+      targetRevision: main
+      ref: values
+    - repoURL: git@github.com:alanhakhyeonsong/telos-gitops.git
+      targetRevision: main
+      path: clusters/mgmt/harbor/manifests
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: telos-harbor
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    # 의존 대상(CRD, 네임스페이스, Secret)이 아직 없을 때를 위해 재시도한다 (app-of-apps 는 wave 순서를 보장하지 않는다)
+    retry:
+      limit: 10
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m
+    syncOptions:
+      - CreateNamespace=true
+  # 네임스페이스 라벨 (design.md §3.15.1)
+  managedNamespaceMetadata:
+    labels:
+      telos.io/tenant: platform
+      telos.io/purpose: platform-tool
+      telos.io/capability: container-registry

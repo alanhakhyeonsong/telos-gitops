@@ -11,6 +11,9 @@ spec:
     - git@github.com:alanhakhyeonsong/telos-gitops.git
     - https://argoproj.github.io/argo-helm
     - https://charts.jenkins.io
+    - https://charts.jetstack.io
+    - https://helm.goharbor.io
+    - docker.io/envoyproxy
   # 네임스페이스 규칙: design.md §3.15.1 (ADR 0008)
   destinations:
     - server: https://kubernetes.default.svc
@@ -19,6 +22,14 @@ spec:
       namespace: telos-jenkins
     - server: https://kubernetes.default.svc
       namespace: "telos-build-*"
+    - server: https://kubernetes.default.svc
+      namespace: telos-cert-manager
+    - server: https://kubernetes.default.svc
+      namespace: telos-envoy-gateway
+    - server: https://kubernetes.default.svc
+      namespace: telos-gateway
+    - server: https://kubernetes.default.svc
+      namespace: telos-harbor
   # 플랫폼 도구에 필요한 클러스터 범위 리소스만 연다
   clusterResourceWhitelist:
     - group: apiextensions.k8s.io
@@ -29,5 +40,13 @@ spec:
       kind: ClusterRoleBinding
     - group: ""
       kind: Namespace
+    - group: admissionregistration.k8s.io
+      kind: ValidatingWebhookConfiguration
+    - group: admissionregistration.k8s.io
+      kind: MutatingWebhookConfiguration
+    - group: cert-manager.io
+      kind: ClusterIssuer
+    - group: gateway.networking.k8s.io
+      kind: GatewayClass
   orphanedResources:
     warn: true

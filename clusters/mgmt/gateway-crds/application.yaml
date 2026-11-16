@@ -1,0 +1,40 @@
+# Gateway API(standard) + Envoy Gateway CRD. 이 Application 하나만 이 CRD 들을 소유한다 (design.md §6.1.1, ADR 0010).
+# Gateway API 버전은 구현체(Envoy Gateway)가 지원하는 버전을 따른다
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: gateway-crds
+  namespace: telos-argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  project: platform-mgmt
+  source:
+    repoURL: docker.io/envoyproxy
+    chart: gateway-crds-helm
+    targetRevision: v1.10.0
+    helm:
+      releaseName: gateway-crds
+      valuesObject:
+        crds:
+          gatewayAPI:
+            enabled: true
+            channel: standard
+          envoyGateway:
+            enabled: true
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: telos-envoy-gateway
+  syncPolicy:
+    automated:
+      prune: false          # CRD 삭제는 모든 Gateway·라우트를 지운다. 사람이 확인한 뒤에만
+      selfHeal: true
+    # 의존 대상(CRD, 네임스페이스, Secret)이 아직 없을 때를 위해 재시도한다 (app-of-apps 는 wave 순서를 보장하지 않는다)
+    retry:
+      limit: 10
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m
+    syncOptions:
+      - ServerSideApply=true

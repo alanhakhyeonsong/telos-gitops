@@ -1,0 +1,45 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: GatewayClass
+metadata:
+  name: {{ .Values.gatewayClass.name }}
+spec:
+  controllerName: {{ .Values.gatewayClass.controllerName }}
+{{- range $name, $gw := .Values.gateways }}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: {{ $name }}-tls
+  namespace: {{ $.Release.Namespace }}
+spec:
+  secretName: {{ $name }}-tls
+  issuerRef:
+    kind: ClusterIssuer
+    name: telos-ca
+  dnsNames:
+    {{- toYaml $gw.hostnames | nindent 4 }}
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: {{ $name }}
+  namespace: {{ $.Release.Namespace }}
+spec:
+  gatewayClassName: {{ $.Values.gatewayClass.name }}
+  listeners:
+    - name: https
+      protocol: HTTPS
+      port: {{ $gw.port }}
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - name: {{ $name }}-tls
+      allowedRoutes:
+        namespaces:
+          from: Selector
+          selector:
+            matchExpressions:
+              - key: telos.io/purpose
+                operator: In
+                values: {{ toJson $gw.allowedPurposes }}
+{{- end }}

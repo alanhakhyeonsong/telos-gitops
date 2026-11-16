@@ -1,0 +1,53 @@
+expose:
+  type: route
+  tls:
+    enabled: false              # TLS 는 ops Gateway 가 종단한다
+  route:
+    parentRefs:
+      - name: ops
+        namespace: telos-gateway
+        sectionName: https
+        group: gateway.networking.k8s.io
+        kind: Gateway
+    hosts:
+      - harbor.telos.internal
+externalURL: https://harbor.telos.internal
+existingSecretAdminPassword: harbor-admin          # 부트스트랩이 만든다
+existingSecretAdminPasswordKey: HARBOR_ADMIN_PASSWORD
+internalTLS:
+  enabled: false
+persistence:
+  enabled: true
+  resourcePolicy: ""
+  persistentVolumeClaim:
+    registry: { size: 20Gi }
+    jobservice: { jobLog: { size: 1Gi } }
+    database: { size: 2Gi }
+trivy:
+  enabled: false                # 스캔 검증 때만 켠다 (docs/profiles/local-k3d.md)
+metrics:
+  enabled: false
+redis:
+  type: external
+  external:
+    addr: "harbor-valkey:6379"
+database:
+  internal:
+    image: { tag: v2.16.0 }
+    nodeSelector: { workload: platform }
+core:
+  image: { tag: v2.16.0 }
+  nodeSelector: { workload: platform }
+portal:
+  image: { tag: v2.16.0 }
+  nodeSelector: { workload: platform }
+jobservice:
+  image: { tag: v2.16.0 }
+  nodeSelector: { workload: platform }
+registry:
+  registry:
+    image: { tag: v2.16.0 }
+  controller:
+    image: { tag: v2.16.0 }
+  nodeSelector: { workload: platform }
+  relativeurls: true

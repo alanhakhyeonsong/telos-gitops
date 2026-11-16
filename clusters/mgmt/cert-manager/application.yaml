@@ -1,0 +1,43 @@
+# cert-manager: Gateway 리스너 인증서 발급 (design.md §6.1.1). 발급 CA 는 프로필별 (부트스트랩이 telos-ca Secret 을 넣는다)
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: cert-manager
+  namespace: telos-argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "0"
+spec:
+  project: platform-mgmt
+  sources:
+    - repoURL: https://charts.jetstack.io
+      chart: cert-manager
+      targetRevision: v1.21.3
+      helm:
+        releaseName: cert-manager
+        valueFiles:
+          - $values/clusters/mgmt/cert-manager/values.yaml
+    - repoURL: git@github.com:alanhakhyeonsong/telos-gitops.git
+      targetRevision: main
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: telos-cert-manager
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    # 의존 대상(CRD, 네임스페이스, Secret)이 아직 없을 때를 위해 재시도한다 (app-of-apps 는 wave 순서를 보장하지 않는다)
+    retry:
+      limit: 10
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m
+    syncOptions:
+      - CreateNamespace=true
+  # 네임스페이스 라벨 (design.md §3.15.1)
+  managedNamespaceMetadata:
+    labels:
+      telos.io/tenant: platform
+      telos.io/purpose: platform-tool
+      telos.io/capability: tls-issuer
