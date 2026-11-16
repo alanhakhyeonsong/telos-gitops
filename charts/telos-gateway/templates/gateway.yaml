@@ -11,6 +11,8 @@ kind: Certificate
 metadata:
   name: {{ $name }}-tls
   namespace: {{ $.Release.Namespace }}
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
 spec:
   secretName: {{ $name }}-tls
   issuerRef:
