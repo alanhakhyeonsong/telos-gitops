@@ -32,5 +32,10 @@ configs:
       type: helm
       url: docker.io/envoyproxy
       enableOCI: "true"
+  cm:
+    # 로컬 프로필은 NAT 뒤라 GitHub 웹훅이 들어오지 않는다. 폴링 주기를 60초로 줄인다 (기본 180초, design.md §4.4 CD).
+    # 대상 환경은 웹훅을 쓰고 기본값으로 돌린다
+    timeout.reconciliation: 60s
+    timeout.reconciliation.jitter: 10s
   params:
     server.insecure: true   # TLS 는 앞단 Gateway 가 종단한다 (외부 노출 결정 후). 지금은 port-forward 전용
