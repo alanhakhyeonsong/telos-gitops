@@ -8,6 +8,7 @@ Argo CD가 읽는 배포 정의 저장소. 설계는 [`../telos-platform/docs/de
 telos-gitops/
 ├── bootstrap/                 # app-of-apps 루트 Application
 ├── projects/                  # AppProject (Application 보다 먼저 적용)
+├── iam/                       # Telos 정책과 바인딩 (설계서 §3.13.4). 비밀값 없음
 ├── charts/
 │   └── telos-app/             # Telos 표준 앱 차트 (사용자 앱 공용)
 └── clusters/
@@ -30,6 +31,7 @@ telos-gitops/
 - 배포 정의는 Helm 차트를 기본으로 한다 ([ADR 0004](../telos-platform/docs/adr/0004-helm-as-default-packaging.md)). 차트 버전은 정확한 값으로 고정한다.
 - CI 봇은 `clusters/alpha/apps/*/values-image.yaml` 만 고친다. Beta·Prod 경로는 PR로만 바뀐다.
 - `charts/` 변경은 모든 앱에 영향을 주므로 플랫폼 운영자 승인을 받는다.
+- `iam/` 의 정책·바인딩은 PR로만 바꾼다. 포털의 구성원 관리 화면도 PR을 만든다 ([ADR 0005](../telos-platform/docs/adr/0005-single-credential-central-policy-iam.md)).
 - Secret 값을 넣지 않는다. ExternalSecret 참조만 둔다.
 - 롤백은 `git revert` 로 한다. 클러스터에 직접 적용한 변경은 selfHeal이 되돌린다.
 
