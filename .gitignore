@@ -1,0 +1,11 @@
+# oh-my-claudecode 런타임 상태 (세션·계획·로그). 저장소에 올리지 않는다.
+.omc/
+.omc-workspace
+
+# 자격 증명은 저장소 밖($HOME/lab/telos)에 둔다.
+kubeconfig*
+*.key
+*.pem
+*.env
+!*.env.example
+.DS_Store
