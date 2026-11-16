@@ -45,6 +45,9 @@ controller:
   additionalExistingSecrets:
     - name: scm-team-sample-sample-app
       keyName: ssh-privatekey
+    # 공유 라이브러리 저장소(telos-platform) 읽기 전용 키. make configure (ci_library_github) 가 만든다
+    - name: scm-telos-platform
+      keyName: ssh-privatekey
   JCasC:
     configScripts:
       # 소스 저장소 연결 (JCasC 변수 치환으로 마운트된 Secret 을 읽는다. 이 블록에서만 ${...} 를 쓴다)
@@ -61,6 +64,14 @@ controller:
                       privateKeySource:
                         directEntry:
                           privateKey: "${scm-team-sample-sample-app-ssh-privatekey}"
+                  - basicSSHUserPrivateKey:
+                      scope: GLOBAL
+                      id: scm-telos-platform
+                      description: "telos-platform read-only deploy key (pipeline library)"
+                      username: git
+                      privateKeySource:
+                        directEntry:
+                          privateKey: "${scm-telos-platform-ssh-privatekey}"
         security:
           gitHostKeyVerificationConfiguration:
             sshHostKeyVerificationStrategy:
@@ -72,6 +83,23 @@ controller:
       # 2단계 검증용 Job (scripts/verify-stage2.sh 가 실행). 사용자 Job 은 Job DSL 정의 PR 로 추가한다 (ADR 0007)
       # JCasC 는 ${...} 를 변수 치환하므로 Job 스크립트에 ${ 를 쓰지 않는다.
       # 셸 명령의 닫는 ' 와 Groovy ''' 사이에는 공백을 둔다 ('''' 는 문자열을 일찍 닫는다)
+      # 표준 파이프라인 공유 라이브러리 (design.md §4.4). 버전 고정·재지정 금지: 사용자 Jenkinsfile 은 @Library('telos') 만 쓴다
+      pipeline-library: |
+        unclassified:
+          globalLibraries:
+            libraries:
+              - name: telos
+                defaultVersion: main
+                implicit: false
+                allowVersionOverride: false
+                includeInChangesets: false
+                retriever:
+                  modernSCM:
+                    libraryPath: pipeline-library/
+                    scm:
+                      git:
+                        remote: git@github.com:alanhakhyeonsong/telos-platform.git
+                        credentialsId: scm-telos-platform
       verify-jobs: |
         jobs:
           - script: |
