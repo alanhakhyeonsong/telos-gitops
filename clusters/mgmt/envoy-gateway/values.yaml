@@ -6,3 +6,7 @@ deployment:
     resources:
       requests: { cpu: 50m, memory: 128Mi }
       limits: { memory: 512Mi }
+# CRD 와 Gateway API safe-upgrades 정책(ValidatingAdmissionPolicy)은 gateway-crds Application 이 관리한다.
+# 켜 두면 두 Application 이 같은 리소스를 관리해 SharedResourceWarning 과 OutOfSync 가 난다
+crds:
+  enabled: false
