@@ -19,7 +19,8 @@ controller:
   JCasC:
     configScripts:
       # 2단계 검증용 Job (scripts/verify-stage2.sh 가 실행). 사용자 Job 은 Job DSL 정의 PR 로 추가한다 (ADR 0007)
-      # JCasC 는 ${...} 를 변수 치환하므로 Job 스크립트에 ${ 를 쓰지 않는다
+      # JCasC 는 ${...} 를 변수 치환하므로 Job 스크립트에 ${ 를 쓰지 않는다.
+      # 셸 명령의 닫는 ' 와 Groovy ''' 사이에는 공백을 둔다 ('''' 는 문자열을 일찍 닫는다)
       verify-jobs: |
         jobs:
           - script: |
@@ -36,7 +37,7 @@ controller:
               }
               pipelineJob('telos-verify/reachability') {
                 parameters { stringParam('ALPHA_API', '', '대상 클러스터 API host:port') }
-                definition { cps { sandbox(true); script(agentPod('''sh 'probe() { if timeout 5 bash -c "</dev/tcp/$1/$2" 2>/dev/null; then echo "OPEN $1:$2"; else echo "BLOCKED $1:$2"; fi; }; probe "$(echo "$ALPHA_API" | cut -d: -f1)" "$(echo "$ALPHA_API" | cut -d: -f2)"; probe kubernetes.default.svc 443; probe argocd-server.argocd.svc 80; probe jenkins.jenkins.svc 8080; probe github.com 443; if [ -e /var/run/secrets/kubernetes.io/serviceaccount/token ]; then echo "SA_TOKEN mounted"; else echo "SA_TOKEN absent"; fi''')) } }
+                definition { cps { sandbox(true); script(agentPod('''sh 'probe() { if timeout 5 bash -c "</dev/tcp/$1/$2" 2>/dev/null; then echo "OPEN $1:$2"; else echo "BLOCKED $1:$2"; fi; }; probe "$(echo "$ALPHA_API" | cut -d: -f1)" "$(echo "$ALPHA_API" | cut -d: -f2)"; probe kubernetes.default.svc 443; probe argocd-server.argocd.svc 80; probe jenkins.jenkins.svc 8080; probe github.com 443; if [ -e /var/run/secrets/kubernetes.io/serviceaccount/token ]; then echo "SA_TOKEN mounted"; else echo "SA_TOKEN absent"; fi' ''')) } }
               }
 agent:
   namespace: ci
