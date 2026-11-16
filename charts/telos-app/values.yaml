@@ -1,0 +1,167 @@
+# Telos 표준 앱 차트 기본값.
+# 덮어쓰는 순서는 README.md "values 계층" 을 본다 (design.md §3.5, ADR 0012).
+
+# 플랫폼 ApplicationSet 이 helm.parameters 로 넣는 값. 테넌트 values 에 쓰지 않는다
+global:
+  tenant: ""        # 테넌트 ID (ADR 0008)
+  app: ""           # 앱 이름. 리소스 이름과 OTEL_SERVICE_NAME 이 된다
+  clusterId: ""     # 배포 대상 CLUSTER_ID (alpha, beta, prod)
+  appsDomain: ""    # 사용자 앱 도메인 접미사, 예: apps.telos.internal (design.md §6.1.1)
+  otlpEndpoint: ""  # 클러스터 수집기(Alloy) OTLP 주소 (design.md §6.5)
+
+# envs/<CLUSTER_ID>/values-image.yaml 에서만 바꾼다. 게시·승격 단계가 쓴다 (design.md §4.4.1, ADR 0013)
+image:
+  repository: ""
+  # 배포 태그(<env>-<branch>-<YYYYMMDDHHmmss>). 사람이 읽는 값이고 실행 기준은 digest 다
+  tag: ""
+  # index digest (필수, design.md §3.8)
+  digest: ""
+
+# 추적 정보. Pod annotation 과 OTel service.version 으로 전파한다 (design.md §4.4.1)
+trace:
+  sourceSha: ""
+  buildTag: ""
+  buildId: ""
+
+# 플랫폼이 앱 네임스페이스에 배포하는 테넌트 pull robot Secret 이름 (ADR 0011)
+imagePullSecretName: telos-registry-pull
+
+# 컨테이너 기본 시간대 (TZ 환경변수)
+timeZone: Asia/Seoul
+
+workload:
+  # service: Deployment + Service (+ HTTPRoute, HPA, PDB)
+  # worker:  Deployment 만 (Service 없음)
+  # cronjob: CronJob
+  type: service
+  replicas: 2
+  # RollingUpdate(maxSurge 25%, maxUnavailable 0) | Recreate
+  strategy: RollingUpdate
+  command: []
+  args: []
+  cronjob:
+    schedule: ""
+    timeZone: Asia/Seoul
+    concurrencyPolicy: Forbid
+    startingDeadlineSeconds: 300
+    backoffLimit: 2
+    activeDeadlineSeconds: 3600
+    ttlSecondsAfterFinished: 86400
+    suspend: false
+    successfulJobsHistoryLimit: 3
+    failedJobsHistoryLimit: 3
+
+# 앱이 듣는 포트. 비특권 포트(1024 이상)만 허용한다 (restricted PSS, 비루트)
+containerPort: 8080
+service:
+  port: 80
+
+# 평문 환경변수 (이름: 값). 비밀값은 secrets.env 로 넣는다
+env: {}
+
+# ConfigMap. env 는 envFrom 으로, files 는 mountPath 에 파일로 넣는다
+config:
+  env: {}
+  files: {}
+  mountPath: /config
+
+# ExternalSecret 참조만 둔다. Secret 값을 Git 에 넣지 않는다 (telos-gitops CLAUDE.md, design.md §3.6)
+# env, files 항목 형식: { name: <환경변수 또는 파일 이름>, key: <원격 키>, property: <선택> }
+secrets:
+  refreshInterval: 1h
+  secretStoreRef:
+    kind: SecretStore
+    name: telos-app-secrets
+  env: []
+  files: []
+  mountPath: /secrets
+
+# httpGet 으로 containerPort 를 본다. 끄려면 해당 항목을 null 로 두거나 enabled: false 로 둔다.
+# cronjob 은 프로브를 쓰지 않는다
+probes:
+  startup:
+    enabled: true
+    path: /healthz
+    periodSeconds: 5
+    failureThreshold: 60
+  liveness:
+    enabled: true
+    path: /healthz
+    periodSeconds: 10
+    timeoutSeconds: 2
+    failureThreshold: 3
+  readiness:
+    enabled: true
+    path: /readyz
+    periodSeconds: 5
+    timeoutSeconds: 2
+    failureThreshold: 3
+
+# CPU limit 은 두지 않는다 (스로틀링 방지). 메모리 limit 은 둔다
+resources:
+  requests:
+    cpu: 100m
+    memory: 256Mi
+  limits:
+    memory: 512Mi
+
+# 켜면 Deployment 의 replicas 를 비우고 HPA 가 맡는다 (service, worker 만)
+autoscaling:
+  enabled: false
+  minReplicas: 2
+  maxReplicas: 4
+  cpuUtilization: 70
+
+# 유효 복제 수가 2 이상일 때만 만든다 (cronjob 제외)
+pdb:
+  enabled: true
+  maxUnavailable: 1
+
+# 노드(hostname)와 영역(zone)에 고르게 퍼뜨린다. ScheduleAnyway 라 스케줄을 막지 않는다
+topologySpread:
+  enabled: true
+
+nodeSelector: {}
+tolerations: []
+
+# 종료 순서: 엔드포인트 제거 대기(preStop sleep) 후 SIGTERM, 앱 graceful shutdown(20s)
+shutdown:
+  terminationGracePeriodSeconds: 45
+  preStopSleepSeconds: 10
+
+# Gateway API HTTPRoute (service 만). 기본 호스트는 <app>.<tenant>.<appsDomain> (design.md §6.1.1, ADR 0010)
+route:
+  enabled: false
+  gateway: public
+  gatewayNamespace: telos-gateway
+  hostnames: []
+  rules:
+    - path: /
+      pathType: PathPrefix
+  timeouts:
+    request: 30s
+
+observability:
+  otel:
+    enabled: true
+    protocol: http/protobuf
+    # OTEL_RESOURCE_ATTRIBUTES 에 덧붙일 값 (키: 값)
+    resourceAttributes: {}
+  # 켜면 PodMonitor 를 만든다. port 는 containerPort 와 달라야 한다
+  metrics:
+    scrape: false
+    port: 9464
+    path: /metrics
+  logFormat: json
+
+# restricted PSS 는 끌 수 없다. 루트 파일시스템 쓰기만 앱이 고를 수 있다
+security:
+  readOnlyRootFilesystem: true
+  tmpSizeLimit: 256Mi
+
+serviceAccount:
+  automountToken: false
+
+podAnnotations: {}
+# telos.io/, app.kubernetes.io/ 접두사는 플랫폼 예약이라 쓸 수 없다
+podLabels: {}

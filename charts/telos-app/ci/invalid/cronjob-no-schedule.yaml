@@ -1,0 +1,4 @@
+# 실패해야 한다: cronjob 인데 schedule 없음
+global: { tenant: team-sample, app: sample-batch, clusterId: alpha }
+image: { repository: harbor.telos.internal/team-sample/sample-batch, digest: sha256:4f0c1e2b3a4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7 }
+workload: { type: cronjob }

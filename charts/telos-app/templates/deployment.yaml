@@ -1,0 +1,31 @@
+{{- include "telos-app.validate" . }}
+{{- if include "telos-app.isDeployment" . }}
+{{- $v := .Values }}
+# service, worker 공용 Deployment. 롤아웃은 무중단(maxUnavailable 0)을 기본으로 한다 (design.md §4.4)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "telos-app.fullname" . }}
+  labels:
+    {{- include "telos-app.labels" . | nindent 4 }}
+spec:
+  {{- if not $v.autoscaling.enabled }}
+  replicas: {{ $v.workload.replicas }}
+  {{- end }}
+  revisionHistoryLimit: 3
+  progressDeadlineSeconds: 600
+  selector:
+    matchLabels:
+      {{- include "telos-app.selectorLabels" . | nindent 6 }}
+  strategy:
+    {{- if eq $v.workload.strategy "Recreate" }}
+    type: Recreate
+    {{- else }}
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 25%
+      maxUnavailable: 0
+    {{- end }}
+  template:
+    {{- include "telos-app.podTemplate" . | nindent 4 }}
+{{- end }}

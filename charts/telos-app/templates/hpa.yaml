@@ -1,0 +1,26 @@
+{{- include "telos-app.validate" . }}
+{{- if and .Values.autoscaling.enabled (include "telos-app.isDeployment" .) }}
+{{- $a := .Values.autoscaling }}
+# 앱 컨테이너(app) CPU 만 본다. 사이드카가 붙어도 사용률이 섞이지 않는다 (ContainerResource)
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: {{ include "telos-app.fullname" . }}
+  labels:
+    {{- include "telos-app.labels" . | nindent 4 }}
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: {{ include "telos-app.fullname" . }}
+  minReplicas: {{ $a.minReplicas }}
+  maxReplicas: {{ $a.maxReplicas }}
+  metrics:
+    - type: ContainerResource
+      containerResource:
+        name: cpu
+        container: app
+        target:
+          type: Utilization
+          averageUtilization: {{ $a.cpuUtilization }}
+{{- end }}

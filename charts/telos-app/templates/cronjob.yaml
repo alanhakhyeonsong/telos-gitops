@@ -1,0 +1,29 @@
+{{- include "telos-app.validate" . }}
+{{- if eq .Values.workload.type "cronjob" }}
+{{- $c := .Values.workload.cronjob }}
+# 주기 작업. 겹쳐 실행하지 않는 것(Forbid)을 기본으로 한다. 일회성 Job·훅은 이 차트 범위 밖이다
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: {{ include "telos-app.fullname" . }}
+  labels:
+    {{- include "telos-app.labels" . | nindent 4 }}
+spec:
+  schedule: {{ $c.schedule | quote }}
+  timeZone: {{ $c.timeZone | quote }}
+  concurrencyPolicy: {{ $c.concurrencyPolicy }}
+  startingDeadlineSeconds: {{ $c.startingDeadlineSeconds }}
+  suspend: {{ $c.suspend }}
+  successfulJobsHistoryLimit: {{ $c.successfulJobsHistoryLimit }}
+  failedJobsHistoryLimit: {{ $c.failedJobsHistoryLimit }}
+  jobTemplate:
+    metadata:
+      labels:
+        {{- include "telos-app.labels" . | nindent 8 }}
+    spec:
+      backoffLimit: {{ $c.backoffLimit }}
+      activeDeadlineSeconds: {{ $c.activeDeadlineSeconds }}
+      ttlSecondsAfterFinished: {{ $c.ttlSecondsAfterFinished }}
+      template:
+        {{- include "telos-app.podTemplate" . | nindent 8 }}
+{{- end }}

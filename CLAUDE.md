@@ -17,17 +17,16 @@ telos-gitops/
 ├── projects/                  # AppProject. Application 보다 먼저 (sync-wave -2)
 ├── tenants/<tenant>.yaml      # 테넌트 원본. 파일 하나 = 테넌트 하나 (ADR 0008)
 ├── charts/
-│   ├── telos-app/             # Telos 표준 앱 차트 (사용자 앱 공용)
-│   └── telos-build-namespace/ # 테넌트 빌드 네임스페이스 (ApplicationSet 이 사용)
+│   ├── telos-app/             # 표준 앱 차트 (모든 사용자 앱 공유, OCI 게시, ADR 0014)
+│   ├── telos-build-namespace/ # 테넌트 빌드 네임스페이스 (ApplicationSet 이 사용)
+│   └── telos-gateway/         # GatewayClass, Gateway, 인증서, 운영 도구 라우트
 └── clusters/
     ├── mgmt/<도구>/application.yaml   # 루트가 이 패턴만 모은다 (한 단계 깊이)
     │            values.yaml
-    └── <CLUSTER_ID>/
-        ├── platform/          # 대상 클러스터 애드온
-        └── apps/<tenant>/<app>/
-            ├── values.yaml        # 사람이 고치는 앱 설정
-            └── values-image.yaml  # CI 봇이 고치는 유일한 파일
+    └── <CLUSTER_ID>/platform/ # 대상 클러스터 애드온
 ```
+
+사용자 앱 values 는 테넌트 저장소 `telos-gitops-<tenant>/apps/<app>/` 에 있다 (ADR 0012). 이 저장소에 앱 디렉토리를 만들지 않는다.
 
 ## 3. 규칙
 
@@ -44,7 +43,7 @@ telos-gitops/
 - 네임스페이스 규칙(ADR 0008): 플랫폼 도구 `telos-<도구>`, 테넌트 영역 `telos-<역할>-<tenant>`, 사용자 앱 `app-<tenant>-<app>`. 네임스페이스에 `telos.io/tenant`, `telos.io/purpose` 라벨을 단다.
 - 테넌트 추가는 `tenants/<id>.yaml` 파일 하나로 시작한다. 테넌트 ID 는 RFC 1123 라벨이고 바꾸지 않는다. 프로비저너(5단계) 전까지는 `clusters/mgmt/jenkins/values.yaml` 의 `additionalClouds` 와 테넌트 폴더(Job DSL)도 함께 추가하고, `telos-platform` 의 `make verify-tenancy` 로 어긋남을 확인한다.
 - 도구 이름이 아니라 역할(capability)로 연결한다(ADR 0009). 빌드 네임스페이스에서 역할 서비스로 가는 경로는 `telos.io/capability` 라벨로 연다.
-- CI 봇은 `clusters/*/apps/*/*/values-image.yaml` 만 고친다. Beta·Prod 경로는 PR 로만 바뀐다.
+- `charts/telos-app` 을 고치면 `Chart.yaml` 버전을 올린다(semver, values 호환이 깨지면 major). `ci/` 픽스처 전부 `helm lint`·`helm template` 이 통과하고 `ci/invalid/` 는 모두 실패해야 한다.
 
 **비밀값**
 - Secret 값을 넣지 않는다. ExternalSecret 참조만 둔다. 초기 비밀값은 `telos-platform` 부트스트랩이 클러스터에 직접 만든다.

@@ -1,0 +1,26 @@
+{{- include "telos-app.validate" . }}
+{{- $name := include "telos-app.fullname" . }}
+{{- with .Values.config.env }}
+# 평문 설정. 내용이 바뀌면 Pod annotation checksum/config 가 바뀌어 롤아웃된다
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-config-env
+  labels:
+    {{- include "telos-app.labels" $ | nindent 4 }}
+data:
+  {{- range $k, $val := . }}
+  {{ $k }}: {{ $val | toString | quote }}
+  {{- end }}
+{{- end }}
+{{- with .Values.config.files }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-config-files
+  labels:
+    {{- include "telos-app.labels" $ | nindent 4 }}
+data:
+  {{- toYaml . | nindent 2 }}
+{{- end }}

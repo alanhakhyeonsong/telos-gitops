@@ -1,0 +1,3 @@
+# 실패해야 한다: digest 없음 (design.md §3.8)
+global: { tenant: team-sample, app: sample-app, clusterId: alpha }
+image: { repository: harbor.telos.internal/team-sample/sample-app, tag: alpha-main-20261116143547 }

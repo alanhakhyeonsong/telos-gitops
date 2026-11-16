@@ -1,0 +1,18 @@
+{{- include "telos-app.validate" . }}
+{{- if .Values.observability.metrics.scrape }}
+{{- $m := .Values.observability.metrics }}
+# 메트릭 수집 대상 선언. 수집은 클러스터 Alloy 가 한다 (design.md §6.5)
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: {{ include "telos-app.fullname" . }}
+  labels:
+    {{- include "telos-app.labels" . | nindent 4 }}
+spec:
+  selector:
+    matchLabels:
+      {{- include "telos-app.selectorLabels" . | nindent 6 }}
+  podMetricsEndpoints:
+    - port: metrics
+      path: {{ $m.path }}
+{{- end }}

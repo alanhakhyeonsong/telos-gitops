@@ -1,0 +1,15 @@
+{{- include "telos-app.validate" . }}
+{{- if and .Values.pdb.enabled (include "telos-app.isDeployment" .) (ge (int (include "telos-app.effectiveReplicas" .)) 2) }}
+# 복제가 1개면 PDB 가 노드 drain 을 막으므로 2개 이상일 때만 만든다
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ include "telos-app.fullname" . }}
+  labels:
+    {{- include "telos-app.labels" . | nindent 4 }}
+spec:
+  maxUnavailable: {{ .Values.pdb.maxUnavailable }}
+  selector:
+    matchLabels:
+      {{- include "telos-app.selectorLabels" . | nindent 6 }}
+{{- end }}

@@ -1,0 +1,7 @@
+Telos 표준 앱 {{ .Values.global.app }} ({{ .Values.workload.type }})
+- 테넌트: {{ .Values.global.tenant }}, 클러스터: {{ .Values.global.clusterId }}, 네임스페이스: {{ .Release.Namespace }}
+- 이미지: {{ include "telos-app.image" . }}
+{{- if and .Values.route.enabled (eq .Values.workload.type "service") }}
+- 주소: https://{{ default (printf "%s.%s.%s" .Values.global.app .Values.global.tenant .Values.global.appsDomain) (first .Values.route.hostnames) }}
+{{- end }}
+배포 상태는 Telos 포털에서 확인합니다.
