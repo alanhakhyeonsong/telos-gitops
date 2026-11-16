@@ -1,5 +1,7 @@
 # Jenkins (Management). 접근은 port-forward (외부 노출은 미결정, §8.2). GitHub 연동은 소스 저장소 연결 시 추가
 controller:
+  # 테넌트마다 Kubernetes cloud 하나: build-<tenant> (design.md §3.15.2). 플랫폼 테넌트 cloud 가 기본이다
+  cloudName: build-platform
   numExecutors: 0                       # 내장 노드에서 빌드하지 않는다
   nodeSelector:
     workload: platform
@@ -24,23 +26,39 @@ controller:
       verify-jobs: |
         jobs:
           - script: |
-              folder('telos-verify')
-              def agentPod = { String body -> "podTemplate(inheritFrom: 'default') { node(POD_LABEL) { " + body + " } }" }
+              // 테넌트 폴더는 자기 cloud(build-<tenant>)만 쓸 수 있다 (usageRestricted + 폴더 허용 목록)
+              def tenantFolder = { String name, String cloud ->
+                folder(name) { properties { kubernetesFolderProperty { permittedClouds([cloud]) } } }
+              }
+              def agentPod = { String cloud, String body -> "podTemplate(cloud: '" + cloud + "', inheritFrom: 'default') { node(POD_LABEL) { " + body + " } }" }
+
+              // 테넌트 platform: 2단계 검증 Job
+              tenantFolder('telos-verify', 'build-platform')
               pipelineJob('telos-verify/success') {
-                definition { cps { sandbox(true); script(agentPod("sh 'echo telos-ok'")) } }
+                definition { cps { sandbox(true); script(agentPod('build-platform', "sh 'echo telos-ok'")) } }
               }
               pipelineJob('telos-verify/failure') {
-                definition { cps { sandbox(true); script(agentPod("sh 'exit 1'")) } }
+                definition { cps { sandbox(true); script(agentPod('build-platform', "sh 'exit 1'")) } }
               }
               pipelineJob('telos-verify/sleep') {
-                definition { cps { sandbox(true); script(agentPod("sh 'sleep 45'")) } }
+                definition { cps { sandbox(true); script(agentPod('build-platform', "sh 'sleep 45'")) } }
               }
               pipelineJob('telos-verify/reachability') {
                 parameters { stringParam('ALPHA_API', '', '대상 클러스터 API host:port') }
-                definition { cps { sandbox(true); script(agentPod('''sh 'probe() { if timeout 5 bash -c "</dev/tcp/$1/$2" 2>/dev/null; then echo "OPEN $1:$2"; else echo "BLOCKED $1:$2"; fi; }; probe "$(echo "$ALPHA_API" | cut -d: -f1)" "$(echo "$ALPHA_API" | cut -d: -f2)"; probe kubernetes.default.svc 443; probe argocd-server.telos-argocd.svc 80; probe jenkins.telos-jenkins.svc 8080; probe github.com 443; if [ -e /var/run/secrets/kubernetes.io/serviceaccount/token ]; then echo "SA_TOKEN mounted"; else echo "SA_TOKEN absent"; fi' ''')) } }
+                definition { cps { sandbox(true); script(agentPod('build-platform', '''sh 'probe() { if timeout 5 bash -c "</dev/tcp/$1/$2" 2>/dev/null; then echo "OPEN $1:$2"; else echo "BLOCKED $1:$2"; fi; }; probe "$(echo "$ALPHA_API" | cut -d: -f1)" "$(echo "$ALPHA_API" | cut -d: -f2)"; probe kubernetes.default.svc 443; probe argocd-server.telos-argocd.svc 80; probe jenkins.telos-jenkins.svc 8080; probe github.com 443; if [ -e /var/run/secrets/kubernetes.io/serviceaccount/token ]; then echo "SA_TOKEN mounted"; else echo "SA_TOKEN absent"; fi' ''')) } }
+              }
+
+              // 테넌트 team-sample: 멀티테넌시 검증 Job (verify-tenancy.sh)
+              tenantFolder('team-sample', 'build-team-sample')
+              pipelineJob('team-sample/telos-verify-own-cloud') {
+                definition { cps { sandbox(true); script(agentPod('build-team-sample', "sh 'sleep 20'")) } }
+              }
+              pipelineJob('team-sample/telos-verify-other-cloud') {
+                definition { cps { sandbox(true); script(agentPod('build-platform', "sh 'echo should-not-run'")) } }
               }
 agent:
   namespace: telos-build-platform        # 테넌트 platform 의 빌드 네임스페이스 (ADR 0008)
+  usageRestricted: true                 # cloud 는 허용된 테넌트 폴더의 Job 만 쓴다
   containerCap: 1                       # 동시 빌드 1 (design.md §3.7)
   podRetention: Never
   idleMinutes: 0
@@ -60,6 +78,14 @@ agent:
           operator: Equal
           value: ci-build
           effect: NoSchedule
+# 테넌트별 cloud. 프로비저너(5단계) 전까지는 tenants/<id>.yaml 을 추가할 때 여기에도 추가한다.
+# 두 곳이 어긋나면 telos-platform 의 make verify-tenancy 가 잡는다
+additionalClouds:
+  build-team-sample:
+    kubernetesURL: https://kubernetes.default
+    agent:
+      namespace: telos-build-team-sample
+      containerCap: 1
 persistence:
   size: 8Gi
 rbac:

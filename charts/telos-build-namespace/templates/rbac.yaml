@@ -1,0 +1,32 @@
+# CI 엔진(역할 ci-engine) 계정이 이 테넌트 빌드 네임스페이스에서만 Agent Pod 를 관리하게 한다.
+# 다른 네임스페이스·Secret 권한은 주지 않는다 (design.md §3.6 #1)
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: ci-engine-agents
+  namespace: {{ include "build.namespace" . }}
+  labels:
+    {{- include "build.labels" . | nindent 4 }}
+rules:
+  - apiGroups: [""]
+    resources: ["pods", "pods/exec", "pods/log", "persistentvolumeclaims", "events"]
+    verbs: ["get", "list", "watch"]
+  - apiGroups: [""]
+    resources: ["pods", "pods/exec", "persistentvolumeclaims"]
+    verbs: ["create", "delete", "deletecollection", "patch", "update"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: ci-engine-agents
+  namespace: {{ include "build.namespace" . }}
+  labels:
+    {{- include "build.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: ci-engine-agents
+subjects:
+  - kind: ServiceAccount
+    name: {{ .Values.ciEngine.serviceAccount }}
+    namespace: {{ .Values.ciEngine.namespace }}

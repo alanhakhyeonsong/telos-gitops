@@ -3,6 +3,7 @@ tenant: ""
 # 빌드 Agent 가 붙는 CI 엔진 Controller (역할 ci-engine, design.md §3.16)
 ciEngine:
   namespace: telos-jenkins
+  serviceAccount: jenkins
   podLabels:
     app.kubernetes.io/component: jenkins-controller
   ports: [8080, 50000]

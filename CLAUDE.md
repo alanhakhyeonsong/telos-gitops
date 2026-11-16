@@ -42,7 +42,7 @@ telos-gitops/
 - `default` AppProject 를 쓰지 않는다. 모든 Application 은 `projects/` 의 프로젝트를 가리킨다.
 - AppProject 의 `sourceRepos`, `destinations`, `clusterResourceWhitelist` 는 필요한 만큼만 연다. 새 도구를 넣으면 목적지 네임스페이스를 명시적으로 추가한다.
 - 네임스페이스 규칙(ADR 0008): 플랫폼 도구 `telos-<도구>`, 테넌트 영역 `telos-<역할>-<tenant>`, 사용자 앱 `app-<tenant>-<app>`. 네임스페이스에 `telos.io/tenant`, `telos.io/purpose` 라벨을 단다.
-- 테넌트 추가는 `tenants/<id>.yaml` 파일 하나로 시작한다. 테넌트 ID 는 RFC 1123 라벨이고 바꾸지 않는다.
+- 테넌트 추가는 `tenants/<id>.yaml` 파일 하나로 시작한다. 테넌트 ID 는 RFC 1123 라벨이고 바꾸지 않는다. 프로비저너(5단계) 전까지는 `clusters/mgmt/jenkins/values.yaml` 의 `additionalClouds` 와 테넌트 폴더(Job DSL)도 함께 추가하고, `telos-platform` 의 `make verify-tenancy` 로 어긋남을 확인한다.
 - 도구 이름이 아니라 역할(capability)로 연결한다(ADR 0009). 빌드 네임스페이스에서 역할 서비스로 가는 경로는 `telos.io/capability` 라벨로 연다.
 - CI 봇은 `clusters/*/apps/*/*/values-image.yaml` 만 고친다. Beta·Prod 경로는 PR 로만 바뀐다.
 

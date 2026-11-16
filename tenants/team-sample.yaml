@@ -1,0 +1,9 @@
+# 테넌트 원본 (design.md §3.15, ADR 0008). 샘플 앱(telos-sample-app)을 소유할 팀.
+id: team-sample              # RFC 1123 라벨, 바꾸지 않는다
+displayName: 샘플 앱 팀
+build:
+  quota:
+    pods: "2"
+    requestsCpu: "2"
+    requestsMemory: 3Gi
+    limitsMemory: 5Gi
