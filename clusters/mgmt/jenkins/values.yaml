@@ -9,6 +9,11 @@ controller:
     requests: { cpu: 500m, memory: 1Gi }
     limits: { memory: 2Gi }
   javaOpts: "-Xms512m -Xmx1g"
+  # 게시 자격 증명 경로 (ADR 0016). 라이브러리(io.telos.PublishCredentials)가 Controller 프로세스 환경에서 읽는다.
+  # 사용자 Pipeline 의 withEnv 로는 바뀌지 않는다. 비밀값이 아니다
+  containerEnv:
+    - { name: TELOS_OPENBAO_ADDR, value: "http://openbao.telos-openbao.svc:8200" }
+    - { name: TELOS_REGISTRY_HOST, value: "harbor.telos.internal" }
   admin:
     createSecret: false                 # 부트스트랩(Ansible)이 만든 jenkins-admin Secret 을 쓴다
     existingSecret: jenkins-admin
@@ -190,5 +195,18 @@ additionalClouds:
       containerCap: 1
 persistence:
   size: 8Gi
+  # OpenBao 전용 audience 의 projected ServiceAccount 토큰 (ADR 0016). API 서버 기본 audience 토큰은 OpenBao 가 받지 않는다
+  volumes:
+    - name: openbao-token
+      projected:
+        sources:
+          - serviceAccountToken:
+              audience: openbao
+              expirationSeconds: 600
+              path: token
+  mounts:
+    - name: openbao-token
+      mountPath: /var/run/secrets/telos/openbao
+      readOnly: true
 rbac:
   readSecrets: false
