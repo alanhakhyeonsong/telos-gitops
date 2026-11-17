@@ -15,7 +15,7 @@ server:
   dataStorage:
     enabled: true
     size: 2Gi
-  # audit device 파일 (design.md §3.13.9). 장치는 기반 설정이 켠다
+  # audit device 파일 (design.md §3.13.9). OpenBao 2.x 는 API 로 audit 장치를 켤 수 없어 아래 설정에 선언한다
   auditStorage:
     enabled: true
     size: 1Gi
@@ -31,6 +31,13 @@ server:
       }
       storage "pebbledb" {
         path = "/openbao/data/pebbledb"
+      }
+      # 선언형 audit 장치. 바꾸면 재시작(또는 SIGHUP) 때 반영된다
+      audit "file" "file" {
+        description = "Telos 비밀값 접근 감사 (design.md §3.13.9)"
+        options {
+          file_path = "/openbao/audit/audit.log"
+        }
       }
 ui:
   enabled: false              # 서비스는 server 의 8200 하나만 쓴다. 라우트는 gateway 차트가 만든다
