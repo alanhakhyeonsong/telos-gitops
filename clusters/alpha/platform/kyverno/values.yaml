@@ -1,0 +1,19 @@
+# Kyverno (alpha): 이미지 서명 검증 (design.md §3.8, 5-2). 부트스트랩(target_platform_addons)이 helm 으로 설치한다.
+# 프로필 CA(Harbor TLS 검증용)는 프로필마다 달라 여기 두지 않고 설치 시 값으로 넘긴다 (global.caCertificates.data)
+admissionController:
+  replicas: 1
+  container:
+    resources:
+      requests: { cpu: 100m, memory: 192Mi }
+      limits: { memory: 512Mi }
+# 메모리 절약. 생성·정리 정책을 쓰지 않는다
+backgroundController:
+  enabled: false
+cleanupController:
+  enabled: false
+# Audit 결과(PolicyReport)를 보려면 필요하다
+reportsController:
+  enabled: true
+  resources:
+    requests: { cpu: 50m, memory: 64Mi }
+    limits: { memory: 256Mi }
