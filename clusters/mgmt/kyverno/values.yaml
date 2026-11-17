@@ -1,0 +1,27 @@
+# Kyverno (Management). 로컬 프로필 최소 구성
+global:
+  nodeSelector:
+    workload: platform
+admissionController:
+  replicas: 1
+  container:
+    resources:
+      requests: { cpu: 100m, memory: 192Mi }
+      limits: { memory: 512Mi }
+# 생성·정리 정책을 쓰지 않는다 (메모리 절약)
+backgroundController:
+  enabled: false
+cleanupController:
+  enabled: false
+# Audit 결과(PolicyReport)를 보려면 필요하다
+reportsController:
+  enabled: true
+  resources:
+    requests: { cpu: 50m, memory: 64Mi }
+    limits: { memory: 256Mi }
+# Argo CD 가 설치하므로 helm hook Job(CRD 이전, 웹훅 정리)을 쓰지 않는다
+crds:
+  migration:
+    enabled: false
+webhooksCleanup:
+  enabled: false

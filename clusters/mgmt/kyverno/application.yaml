@@ -1,0 +1,46 @@
+# Kyverno (Management): 클러스터 안 정책 (design.md §3.1, §3.7). 테넌트 빌드 네임스페이스 강화, 이후 포털 이미지 서명 검증(5-5).
+# 플랫폼 도구(upstream 이미지)는 대상이 아니다. 정책은 manifests/ 에 둔다
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: kyverno
+  namespace: telos-argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+spec:
+  project: platform-mgmt
+  sources:
+    - repoURL: https://kyverno.github.io/kyverno
+      chart: kyverno
+      targetRevision: 3.9.2
+      helm:
+        releaseName: kyverno
+        valueFiles:
+          - $values/clusters/mgmt/kyverno/values.yaml
+    - repoURL: git@github.com:alanhakhyeonsong/telos-gitops.git
+      targetRevision: main
+      ref: values
+    - repoURL: git@github.com:alanhakhyeonsong/telos-gitops.git
+      targetRevision: main
+      path: clusters/mgmt/kyverno/manifests
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: telos-kyverno
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    retry:
+      limit: 10
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true    # CRD 가 커서 client-side apply 의 last-applied 주석 상한을 넘는다
+    managedNamespaceMetadata:
+      labels:
+        telos.io/tenant: platform
+        telos.io/purpose: platform-tool
+        telos.io/capability: policy

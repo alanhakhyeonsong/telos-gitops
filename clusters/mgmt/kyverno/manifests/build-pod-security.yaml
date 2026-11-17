@@ -1,0 +1,36 @@
+# 테넌트 빌드 네임스페이스 Pod 강화 (design.md §3.7, §6.8). PSS baseline 은 rootless BuildKit 이 쓰는
+# seccomp·AppArmor Unconfined 를 막으므로 쓰지 못하고, 노드 탈출로 이어지는 항목만 골라 막는다.
+# 사용자 Jenkinsfile 이 podTemplate 으로 직접 Pod 를 정의해도 적용된다 (2026-11-17: 정책 전 특권 + hostPath / 가 허용됨을 확인)
+apiVersion: policies.kyverno.io/v1
+kind: ValidatingPolicy
+metadata:
+  name: telos-build-pod-security
+  annotations:
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+spec:
+  # Audit 로 실제 빌드를 확인한 뒤 Deny 로 올린다 (로드맵 §9)
+  validationActions: [Audit]
+  failurePolicy: Fail
+  matchConstraints:
+    namespaceSelector:
+      matchLabels: { telos.io/purpose: build }
+    resourceRules:
+      - { apiGroups: [""], apiVersions: [v1], operations: [CREATE, UPDATE], resources: [pods] }
+  variables:
+    - name: containers
+      expression: >-
+        object.spec.containers
+        + object.spec.?initContainers.orValue([])
+        + object.spec.?ephemeralContainers.orValue([])
+  validations:
+    - expression: "variables.containers.all(c, !c.?securityContext.?privileged.orValue(false))"
+      message: "빌드 Pod 에서 privileged 컨테이너는 허용하지 않는다"
+    - expression: "variables.containers.all(c, c.?securityContext.?capabilities.?add.orValue([]).size() == 0)"
+      message: "빌드 Pod 에서 capability 추가는 허용하지 않는다"
+    - expression: "!object.spec.?volumes.orValue([]).exists(v, has(v.hostPath))"
+      message: "빌드 Pod 에서 hostPath 볼륨(Docker 소켓 포함)은 허용하지 않는다"
+    - expression: >-
+        !object.spec.?hostNetwork.orValue(false) && !object.spec.?hostPID.orValue(false) && !object.spec.?hostIPC.orValue(false)
+      message: "빌드 Pod 에서 호스트 네임스페이스(network, PID, IPC)는 허용하지 않는다"
+    - expression: "variables.containers.all(c, c.?ports.orValue([]).all(p, p.?hostPort.orValue(0) == 0))"
+      message: "빌드 Pod 에서 hostPort 는 허용하지 않는다"
