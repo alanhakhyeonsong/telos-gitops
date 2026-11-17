@@ -8,8 +8,8 @@ metadata:
   annotations:
     argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
 spec:
-  # Audit 로 실제 빌드를 확인한 뒤 Deny 로 올린다 (로드맵 §9)
-  validationActions: [Audit]
+  # Audit 에서 실제 빌드(verify-tenancy 23, verify-stage3 26) 위반 0건 확인 뒤 Deny (2026-11-17). 문제 시 지우기 전에 Audit 로 내린다
+  validationActions: [Deny]
   failurePolicy: Fail
   matchConstraints:
     namespaceSelector:
