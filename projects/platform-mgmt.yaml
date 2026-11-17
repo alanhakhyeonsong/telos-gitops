@@ -59,5 +59,8 @@ spec:
       kind: ClusterIssuer
     - group: gateway.networking.k8s.io
       kind: GatewayClass
+    # 플랫폼 소비자용 비밀값 스토어 (design.md §3.13.7)
+    - group: external-secrets.io
+      kind: ClusterSecretStore
   orphanedResources:
     warn: true

@@ -1,0 +1,46 @@
+# External Secrets Operator (Management): 역할 secrets 의 배포 담당 (design.md §2.3, §3.13.7).
+# 스토어는 소비자 단위로 나눈다: mgmt 는 플랫폼 소비자(Jenkins, Argo CD)용 openbao-platform 하나
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: external-secrets
+  namespace: telos-argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+spec:
+  project: platform-mgmt
+  sources:
+    - repoURL: https://charts.external-secrets.io
+      chart: external-secrets
+      targetRevision: 2.14.0
+      helm:
+        releaseName: external-secrets
+        valueFiles:
+          - $values/clusters/mgmt/external-secrets/values.yaml
+    - repoURL: git@github.com:alanhakhyeonsong/telos-gitops.git
+      targetRevision: main
+      ref: values
+    - repoURL: git@github.com:alanhakhyeonsong/telos-gitops.git
+      targetRevision: main
+      path: clusters/mgmt/external-secrets/manifests
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: telos-external-secrets
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    retry:
+      limit: 10
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true    # CRD 가 커서 client-side apply 의 last-applied 주석 상한을 넘는다
+    managedNamespaceMetadata:
+      labels:
+        telos.io/tenant: platform
+        telos.io/purpose: platform-tool
+        telos.io/capability: secrets

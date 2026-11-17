@@ -9,5 +9,6 @@
 | gateway-crds | oci://docker.io/envoyproxy/gateway-crds-helm v1.10.0 | telos-envoy-gateway |
 | envoy-gateway | oci://docker.io/envoyproxy/gateway-helm v1.10.0 | telos-envoy-gateway |
 | gateway | telos-gitops `charts/telos-gateway` | telos-gateway |
+| external-secrets | external-secrets/external-secrets 2.14.0 | telos-external-secrets (테넌트별 ClusterSecretStore `openbao-<tenant>`) |
 
 Argo CD 가 관리하지 않으므로 드리프트를 볼 수 없다(design.md §6.4 "범위 밖"). 버전을 바꾸면 `make configure` 를 다시 돌린다.
