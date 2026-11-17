@@ -1,0 +1,46 @@
+# OpenBao: 역할 secrets 의 구현체 (design.md §3.13.7, ADR 0005·0016). 단일 노드, 내장 저장소(pebbledb).
+# 초기화·unseal·인증 마운트·정책은 Ansible 기반 설정(secrets_openbao_baseline)이 한다 (ADR 0007, Runbook R5)
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: openbao
+  namespace: telos-argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+spec:
+  project: platform-mgmt
+  sources:
+    - repoURL: https://openbao.github.io/openbao-helm
+      chart: openbao
+      targetRevision: 0.30.6
+      helm:
+        releaseName: openbao
+        valueFiles:
+          - $values/clusters/mgmt/openbao/values.yaml
+    - repoURL: git@github.com:alanhakhyeonsong/telos-gitops.git
+      targetRevision: main
+      ref: values
+    - repoURL: git@github.com:alanhakhyeonsong/telos-gitops.git
+      targetRevision: main
+      path: clusters/mgmt/openbao/manifests
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: telos-openbao
+  # 봉인(sealed) 상태에서는 Pod 가 준비되지 않는다. 초기화 전 Progressing 은 정상이다
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    retry:
+      limit: 10
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m
+    syncOptions:
+      - CreateNamespace=true
+    managedNamespaceMetadata:
+      labels:
+        telos.io/tenant: platform
+        telos.io/purpose: platform-tool
+        telos.io/capability: secrets

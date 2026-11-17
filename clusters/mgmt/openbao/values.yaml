@@ -1,0 +1,36 @@
+# OpenBao (Management). 로컬 프로필 기준 최소 구성
+injector:
+  enabled: false              # 앱 비밀값은 ESO 가 넣는다 (design.md §3.13.7). 사이드카 주입은 쓰지 않는다
+csi:
+  enabled: false
+server:
+  # Kubernetes auth 를 쓰지 않으므로 TokenReview 권한(system:auth-delegator)을 만들지 않는다 (ADR 0016)
+  authDelegator:
+    enabled: false
+  nodeSelector:
+    workload: platform
+  resources:
+    requests: { cpu: 50m, memory: 128Mi }
+    limits: { memory: 256Mi }
+  dataStorage:
+    enabled: true
+    size: 2Gi
+  # audit device 파일 (design.md §3.13.9). 장치는 기반 설정이 켠다
+  auditStorage:
+    enabled: true
+    size: 1Gi
+  standalone:
+    enabled: true
+    config: |
+      ui = true
+      # TLS 는 ops Gateway 가 종단한다. 클러스터 안 호출은 NetworkPolicy 로 허용한 네임스페이스만 (로컬 프로필)
+      listener "tcp" {
+        tls_disable     = 1
+        address         = "[::]:8200"
+        cluster_address = "[::]:8201"
+      }
+      storage "pebbledb" {
+        path = "/openbao/data/pebbledb"
+      }
+ui:
+  enabled: false              # 서비스는 server 의 8200 하나만 쓴다. 라우트는 gateway 차트가 만든다

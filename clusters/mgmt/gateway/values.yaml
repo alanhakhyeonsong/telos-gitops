@@ -26,3 +26,10 @@ routes:
     hostname: jenkins.ops.telos.internal
     service: jenkins
     port: 8080
+  # OpenBao API·UI. alpha ESO 가 이 경로로 들어온다 (design.md §6.1). ops SSO 앞단 인증 도입 시 /v1/ 은 예외 경로 (§6.1.1)
+  - name: openbao
+    gateway: ops
+    namespace: telos-openbao
+    hostname: openbao.ops.telos.internal
+    service: openbao
+    port: 8200

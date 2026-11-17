@@ -13,6 +13,8 @@ spec:
     - https://charts.jenkins.io
     - https://charts.jetstack.io
     - https://helm.goharbor.io
+    - https://openbao.github.io/openbao-helm
+    - https://charts.external-secrets.io
     - docker.io/envoyproxy
   # 네임스페이스 규칙: design.md §3.15.1 (ADR 0008)
   destinations:
@@ -30,6 +32,10 @@ spec:
       namespace: telos-gateway
     - server: https://kubernetes.default.svc
       namespace: telos-harbor
+    - server: https://kubernetes.default.svc
+      namespace: telos-openbao
+    - server: https://kubernetes.default.svc
+      namespace: telos-external-secrets
   # 플랫폼 도구에 필요한 클러스터 범위 리소스만 연다
   clusterResourceWhitelist:
     - group: apiextensions.k8s.io
