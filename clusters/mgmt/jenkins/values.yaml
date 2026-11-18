@@ -9,6 +9,26 @@ controller:
     requests: { cpu: 500m, memory: 1Gi }
     limits: { memory: 2Gi }
   javaOpts: "-Xms512m -Xmx1g"
+  # 노드 재시작으로 같은 Pod 안에서 init 이 다시 돌면 차트 init 의 `yes n | cp -i ... /var/jenkins_plugins/` 가
+  # 덮어쓰기 거절로 종료 코드 1을 내고(coreutils 9.x, set -e) CrashLoopBackOff 에 빠진다 (jenkinsci/helm-charts#1764 미반영).
+  # 차트 init 보다 먼저 도는 이 컨테이너가 공유 플러그인 볼륨(emptyDir)을 비운다. 상위 수정이 들어간 차트로 올리면 지운다
+  customInitContainers:
+    - name: clear-shared-plugins
+      image: "{{ .Values.controller.image.registry }}/{{ .Values.controller.image.repository }}:{{ .Values.controller.image.tag | default (printf \"%s-%s\" .Chart.AppVersion .Values.controller.image.tagLabel) }}"
+      imagePullPolicy: IfNotPresent
+      command: ["sh", "-c", "rm -rf /var/jenkins_plugins/*"]
+      securityContext:
+        allowPrivilegeEscalation: false
+        capabilities: { drop: [ALL] }
+        readOnlyRootFilesystem: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile: { type: RuntimeDefault }
+      resources:
+        requests: { cpu: 10m, memory: 16Mi }
+        limits: { memory: 64Mi }
+      volumeMounts:
+        - { name: plugins, mountPath: /var/jenkins_plugins }
   # 게시 자격 증명 경로 (ADR 0016). 라이브러리(io.telos.PublishCredentials)가 Controller 프로세스 환경에서 읽는다.
   # 사용자 Pipeline 의 withEnv 로는 바뀌지 않는다. 비밀값이 아니다
   containerEnv:
