@@ -12,6 +12,8 @@ expose:
     hosts:
       - harbor.telos.internal
 externalURL: https://harbor.telos.internal
+# 프로필 CA (core 가 OIDC issuer https://sso.telos.internal TLS 를 검증한다, 5-3b). Secret 은 Ansible(container_registry_harbor_baseline)이 만든다
+caBundleSecretName: telos-ca-bundle
 existingSecretAdminPassword: harbor-admin          # 부트스트랩이 만든다
 existingSecretAdminPasswordKey: HARBOR_ADMIN_PASSWORD
 internalTLS:
