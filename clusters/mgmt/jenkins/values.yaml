@@ -114,6 +114,8 @@ controller:
         serverConfiguration:
           wellKnown:
             wellKnownOpenIDConfigurationUrl: "https://sso.telos.internal/realms/telos/.well-known/openid-configuration"
+            # 지정하지 않으면 well-known 의 scopes_supported 전부(kc-admin-api 등)를 요청해 Keycloak 이 거부한다
+            scopesOverride: "openid profile email groups"
         clientId: jenkins
         clientSecret: "${jenkins-oidc-clientSecret}"
         userNameField: preferred_username
