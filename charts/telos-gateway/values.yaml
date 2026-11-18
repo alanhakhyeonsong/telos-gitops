@@ -7,3 +7,6 @@ gatewayClass:
   controllerName: gateway.envoyproxy.io/gatewayclass-controller
 gateways: {}
 routes: []
+# ops Gateway 앞단 SSO (5-3c). 켜는 클러스터 values 에서만 채운다 (templates/sso.yaml)
+sso:
+  enabled: false

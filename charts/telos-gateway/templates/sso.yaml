@@ -1,0 +1,128 @@
+{{- /*
+ops Gateway 앞단 SSO (design.md §6.1.1, 5-3c). Envoy Gateway SecurityPolicy:
+- 기본: sso.defaultDenyGateways 의 Gateway 에 붙은 라우트는 모두 거부 (새 라우트가 실수로 열리지 않게)
+- protect: 라우트마다 Keycloak OIDC + ID 토큰(쿠키) groups 클레임으로 허용 그룹 판정
+- allow: 기계 호출 경로. Gateway 인증 없이 도구 자체 인증 (레지스트리 API, OpenBao API)
+라우트를 겨눈 정책은 Gateway 를 겨눈 정책보다 우선한다.
+*/}}
+{{- with .Values.sso }}
+{{- if .enabled }}
+{{- $sso := . }}
+{{- $ns := $.Release.Namespace }}
+---
+# issuer 는 클러스터 밖 이름이다. 엣지를 거쳐 public Gateway 로 들어가고, 프로필 CA 로 TLS 를 검증한다
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: Backend
+metadata:
+  name: sso-issuer
+  namespace: {{ $ns }}
+spec:
+  endpoints:
+    - fqdn: { hostname: {{ $sso.issuerHost | quote }}, port: 443 }
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: BackendTLSPolicy
+metadata:
+  name: sso-issuer
+  namespace: {{ $ns }}
+spec:
+  targetRefs:
+    - group: gateway.envoyproxy.io
+      kind: Backend
+      name: sso-issuer
+  validation:
+    hostname: {{ $sso.issuerHost | quote }}
+    caCertificateRefs:
+      - { group: "", kind: ConfigMap, name: {{ $sso.caConfigMap | quote }} }
+---
+# 라우트 네임스페이스의 SecurityPolicy 가 이 네임스페이스의 issuer Backend 와 client secret 을 쓰도록 허용한다
+apiVersion: gateway.networking.k8s.io/v1beta1
+kind: ReferenceGrant
+metadata:
+  name: sso-security-policies
+  namespace: {{ $ns }}
+spec:
+  from:
+    {{- range $sso.protect }}
+    - { group: gateway.envoyproxy.io, kind: SecurityPolicy, namespace: {{ .namespace }} }
+    {{- end }}
+  to:
+    - { group: gateway.envoyproxy.io, kind: Backend, name: sso-issuer }
+    - { group: "", kind: Secret, name: {{ $sso.clientSecretName | quote }} }
+{{- range $sso.defaultDenyGateways }}
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: {{ . }}-default-deny
+  namespace: {{ $ns }}
+spec:
+  targetRefs:
+    - { group: gateway.networking.k8s.io, kind: Gateway, name: {{ . }} }
+  authorization:
+    defaultAction: Deny
+{{- end }}
+{{- range $sso.protect }}
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: {{ .route }}-sso
+  namespace: {{ .namespace }}
+spec:
+  targetRefs:
+    - { group: gateway.networking.k8s.io, kind: HTTPRoute, name: {{ .route }} }
+  oidc:
+    provider:
+      issuer: {{ $sso.issuer | quote }}
+      backendRefs:
+        - { group: gateway.envoyproxy.io, kind: Backend, name: sso-issuer, namespace: {{ $ns }}, port: 443 }
+    clientID: {{ $sso.clientId | quote }}
+    clientSecret: { name: {{ $sso.clientSecretName | quote }}, namespace: {{ $ns }} }
+    scopes: ["openid", "profile", "email", "groups"]
+    redirectURL: {{ printf "https://%s/oauth2/callback" .host | quote }}
+    logoutPath: /oauth2/logout
+    cookieNames:
+      idToken: telos-ops-id
+      accessToken: telos-ops-at
+  # OIDC 필터가 쿠키에 둔 ID 토큰을 다시 검증해 groups 클레임으로 판정한다
+  jwt:
+    providers:
+      - name: keycloak
+        issuer: {{ $sso.issuer | quote }}
+        audiences: [{{ $sso.clientId | quote }}]
+        remoteJWKS:
+          uri: {{ printf "%s/protocol/openid-connect/certs" $sso.issuer | quote }}
+          backendRefs:
+            - { group: gateway.envoyproxy.io, kind: Backend, name: sso-issuer, namespace: {{ $ns }}, port: 443 }
+        extractFrom:
+          cookies: [telos-ops-id]
+  authorization:
+    defaultAction: Deny
+    rules:
+      - name: operator-groups
+        action: Allow
+        principal:
+          jwt:
+            provider: keycloak
+            claims:
+              - name: groups
+                valueType: StringArray
+                values: {{ toJson $sso.allowedGroups }}
+{{- end }}
+{{- range $sso.allow }}
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: SecurityPolicy
+metadata:
+  name: {{ .route }}-machine
+  namespace: {{ .namespace }}
+spec:
+  targetRefs:
+    - { group: gateway.networking.k8s.io, kind: HTTPRoute, name: {{ .route }} }
+  # Gateway 앞단 인증 없음. 도구 자체 인증을 쓴다 (Gateway 기본 거부를 이 라우트에서만 푼다)
+  authorization:
+    defaultAction: Allow
+{{- end }}
+{{- end }}
+{{- end }}

@@ -14,4 +14,14 @@ spec:
     - backendRefs:
         - name: {{ .service }}
           port: {{ .port }}
+      {{- /* matches: [{path, method?}]. 없으면 호스트 전체. 메서드를 지정한 매치는 같은 경로의 다른 라우트보다 우선한다 (Gateway API 우선순위) */}}
+      {{- with .matches }}
+      matches:
+        {{- range . }}
+        - path: { type: PathPrefix, value: {{ .path | quote }} }
+          {{- with .method }}
+          method: {{ . }}
+          {{- end }}
+        {{- end }}
+      {{- end }}
 {{- end }}

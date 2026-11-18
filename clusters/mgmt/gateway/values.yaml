@@ -40,3 +40,47 @@ routes:
     hostname: sso.telos.internal
     service: keycloak-keycloakx-http
     port: 80
+  # OpenBao API (/v1/). 앞단 SSO 예외: alpha ESO·CLI 가 OpenBao 토큰으로 직접 호출한다 (design.md §6.1.1). / 보다 긴 접두사라 우선한다
+  - name: openbao-api
+    gateway: ops
+    namespace: telos-openbao
+    hostname: openbao.ops.telos.internal
+    service: openbao
+    port: 8200
+    matches:
+      - { path: /v1/ }
+  # Harbor 레지스트리 API. 앞단 SSO 예외: docker·cosign·Argo CD OCI 가 robot 토큰으로 호출한다 (design.md §6.1.1).
+  # Harbor 차트 라우트(harbor-route)도 /v2/ 를 잡으므로, 메서드를 붙여 우선하게 하고 /service/token 은 더 긴 접두사로 우선한다
+  - name: harbor-registry
+    gateway: ops
+    namespace: telos-harbor
+    hostname: harbor.telos.internal
+    service: harbor-core
+    port: 80
+    matches:
+      - { path: /service/token }
+      - { path: /v2/, method: GET }
+      - { path: /v2/, method: HEAD }
+      - { path: /v2/, method: POST }
+      - { path: /v2/, method: PUT }
+      - { path: /v2/, method: PATCH }
+      - { path: /v2/, method: DELETE }
+
+# ops Gateway 앞단 SSO (5-3c, design.md §6.1.1). 브라우저 전용. 검증 스크립트·break-glass API 는 port-forward 로 클러스터 안 Service 에 붙는다
+sso:
+  enabled: true
+  issuerHost: sso.telos.internal
+  issuer: https://sso.telos.internal/realms/telos
+  clientId: ops-gateway
+  clientSecretName: ops-gateway-oidc
+  caConfigMap: telos-ca
+  allowedGroups: [telos-viewers, telos-operators]
+  defaultDenyGateways: [ops]
+  protect:
+    - { namespace: telos-argocd, route: argocd, host: argocd.ops.telos.internal }
+    - { namespace: telos-jenkins, route: jenkins, host: jenkins.ops.telos.internal }
+    - { namespace: telos-openbao, route: openbao, host: openbao.ops.telos.internal }
+    - { namespace: telos-harbor, route: harbor-route, host: harbor.telos.internal }
+  allow:
+    - { namespace: telos-openbao, route: openbao-api }
+    - { namespace: telos-harbor, route: harbor-registry }

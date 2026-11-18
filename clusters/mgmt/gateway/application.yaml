@@ -19,6 +19,10 @@ spec:
     - repoURL: git@github.com:alanhakhyeonsong/telos-gitops.git
       targetRevision: main
       ref: values
+    # ops 앞단 SSO client secret ExternalSecret (5-3c)
+    - repoURL: git@github.com:alanhakhyeonsong/telos-gitops.git
+      targetRevision: main
+      path: clusters/mgmt/gateway/manifests
   destination:
     server: https://kubernetes.default.svc
     namespace: telos-gateway
