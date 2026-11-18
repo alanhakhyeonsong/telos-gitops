@@ -1,8 +1,9 @@
 # Keycloak (Management, ADR 0021). 로컬 프로필 기준 최소 구성
 image:
   repository: quay.io/keycloak/keycloak
-  # 차트 appVersion(26.8.1)보다 앞선 패치로 고정한다
-  tag: "26.8.2@sha256:c68e286cacd87b942ac1939a0a1481461109d6acd3a57dc496969a319a76bbf0"
+  # 차트 appVersion(26.8.1)보다 앞선 패치로 고정한다. 차트는 tag 를 라벨에도 쓰므로 digest 는 따로 둔다 (digest 가 있으면 이미지는 repository@digest)
+  tag: "26.8.2"
+  digest: "sha256:c68e286cacd87b942ac1939a0a1481461109d6acd3a57dc496969a319a76bbf0"
 replicas: 1
 nodeSelector:
   workload: platform
