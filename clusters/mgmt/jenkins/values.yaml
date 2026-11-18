@@ -1,6 +1,8 @@
 # Jenkins (Management). 접근은 port-forward (외부 노출은 미결정, §8.2). GitHub 연동은 소스 저장소 연결 시 추가
 controller:
   # 테넌트마다 Kubernetes cloud 하나: build-<tenant> (design.md §3.15.2). 플랫폼 테넌트 cloud 가 기본이다
+  # Jenkins 루트 URL. OIDC redirect_uri(…/securityRealm/finishLogin)와 빌드 링크가 이 주소로 만들어진다 (5-3b)
+  jenkinsUrl: https://jenkins.ops.telos.internal/
   cloudName: build-platform
   numExecutors: 0                       # 내장 노드에서 빌드하지 않는다
   nodeSelector:
@@ -8,7 +10,8 @@ controller:
   resources:
     requests: { cpu: 500m, memory: 1Gi }
     limits: { memory: 2Gi }
-  javaOpts: "-Xms512m -Xmx1g"
+  # 프로필 CA 를 더한 truststore (OIDC issuer https://sso.telos.internal TLS 검증, 5-3b). 아래 telos-truststore 초기화 컨테이너가 만든다
+  javaOpts: "-Xms512m -Xmx1g -Djavax.net.ssl.trustStore=/var/jenkins_truststore/cacerts -Djavax.net.ssl.trustStorePassword=changeit"
   # 노드 재시작으로 같은 Pod 안에서 init 이 다시 돌면 차트 init 의 `yes n | cp -i ... /var/jenkins_plugins/` 가
   # 덮어쓰기 거절로 종료 코드 1을 내고(coreutils 9.x, set -e) CrashLoopBackOff 에 빠진다 (jenkinsci/helm-charts#1764 미반영).
   # 차트 init 보다 먼저 도는 이 컨테이너가 공유 플러그인 볼륨(emptyDir)을 비운다. 상위 수정이 들어간 차트로 올리면 지운다
@@ -29,6 +32,31 @@ controller:
         limits: { memory: 64Mi }
       volumeMounts:
         - { name: plugins, mountPath: /var/jenkins_plugins }
+    # JDK 기본 cacerts 에 프로필 CA 를 더한 truststore (공개 인증서만 담는다. 비밀번호는 JDK 기본값)
+    - name: telos-truststore
+      image: "{{ .Values.controller.image.registry }}/{{ .Values.controller.image.repository }}:{{ .Values.controller.image.tag | default (printf \"%s-%s\" .Chart.AppVersion .Values.controller.image.tagLabel) }}"
+      imagePullPolicy: IfNotPresent
+      command:
+        - sh
+        - -c
+        - >-
+          cp "$JAVA_HOME/lib/security/cacerts" /var/jenkins_truststore/cacerts &&
+          chmod 644 /var/jenkins_truststore/cacerts &&
+          keytool -importcert -noprompt -alias telos-ca -file /etc/telos/ca.crt
+          -keystore /var/jenkins_truststore/cacerts -storepass changeit
+      securityContext:
+        allowPrivilegeEscalation: false
+        capabilities: { drop: [ALL] }
+        readOnlyRootFilesystem: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile: { type: RuntimeDefault }
+      resources:
+        requests: { cpu: 50m, memory: 64Mi }
+        limits: { memory: 256Mi }
+      volumeMounts:
+        - { name: telos-truststore, mountPath: /var/jenkins_truststore }
+        - { name: telos-ca, mountPath: /etc/telos, readOnly: true }
   # 게시 자격 증명 경로 (ADR 0016). 라이브러리(io.telos.PublishCredentials)가 Controller 프로세스 환경에서 읽는다.
   # 사용자 Pipeline 의 withEnv 로는 바뀌지 않는다. 비밀값이 아니다
   containerEnv:
@@ -75,7 +103,52 @@ controller:
     # 공유 라이브러리 저장소(telos-platform) 읽기 전용 키. make configure (ci_library_github) 가 만든다
     - name: scm-telos-platform
       keyName: ssh-privatekey
+    # OIDC client secret (ExternalSecret jenkins-oidc, 5-3b)
+    - name: jenkins-oidc
+      keyName: clientSecret
   JCasC:
+    # 사람 로그인은 Keycloak OIDC (5-3b, design.md §3.13.8, ADR 0017). admin 은 escape hatch(break-glass)로만 남는다.
+    # 검증 스크립트의 API 호출도 escape hatch 계정 basic 인증을 쓴다
+    securityRealm: |-
+      oic:
+        serverConfiguration:
+          wellKnown:
+            wellKnownOpenIDConfigurationUrl: "https://sso.telos.internal/realms/telos/.well-known/openid-configuration"
+        clientId: jenkins
+        clientSecret: "${jenkins-oidc-clientSecret}"
+        userNameField: preferred_username
+        fullNameFieldName: name
+        emailFieldName: email
+        groupsFieldName: groups
+        pkceEnabled: true
+        logoutFromOpenidProvider: true
+        postLogoutRedirectUrl: "https://jenkins.ops.telos.internal/"
+        allowTokenAccessWithoutOicSession: true
+        escapeHatchEnabled: true
+        escapeHatchUsername: "${chart-admin-username}"
+        escapeHatchSecret: "${chart-admin-password}"
+        escapeHatchGroup: telos-break-glass
+    # 운영자 그룹 매핑 (reviews/tool-access-model.md §4.1). Run/Replay, Overall/RunScripts, Job/Configure,
+    # Credentials 는 break-glass(Overall/Administer)만 (ADR 0016). 매핑 없는 사용자(개발자 포함)는 권한 없음
+    authorizationStrategy: |-
+      globalMatrix:
+        entries:
+          - user:
+              name: "${chart-admin-username}"
+              permissions:
+                - "Overall/Administer"
+          - group:
+              name: "telos-viewers"
+              permissions:
+                - "Overall/Read"
+                - "Job/Read"
+          - group:
+              name: "telos-operators"
+              permissions:
+                - "Overall/Read"
+                - "Job/Read"
+                - "Job/Build"
+                - "Job/Cancel"
     configScripts:
       # 소스 저장소 연결 (JCasC 변수 치환으로 마운트된 Secret 을 읽는다. 이 블록에서만 ${...} 를 쓴다)
       scm: |
@@ -224,9 +297,17 @@ persistence:
               audience: openbao
               expirationSeconds: 600
               path: token
+    # 프로필 CA (Ansible 이 만드는 ConfigMap telos-ca)와 그 CA 를 더한 truststore (5-3b)
+    - name: telos-ca
+      configMap: { name: telos-ca }
+    - name: telos-truststore
+      emptyDir: {}
   mounts:
     - name: openbao-token
       mountPath: /var/run/secrets/telos/openbao
+      readOnly: true
+    - name: telos-truststore
+      mountPath: /var/jenkins_truststore
       readOnly: true
 rbac:
   readSecrets: false
