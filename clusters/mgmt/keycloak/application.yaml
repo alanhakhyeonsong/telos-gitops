@@ -1,0 +1,46 @@
+# Keycloak: 역할 identity 의 구현체 (design.md §3.13, ADR 0005·0021). 사람 ID 의 단일 원본.
+# realm telos, 도구별 client, 기본 그룹은 Ansible 기반 설정(identity_keycloak_baseline)이 한다 (ADR 0007)
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: keycloak
+  namespace: telos-argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "4"
+spec:
+  project: platform-mgmt
+  sources:
+    - repoURL: https://codecentric.github.io/helm-charts
+      chart: keycloakx
+      targetRevision: 7.4.0
+      helm:
+        releaseName: keycloak
+        valueFiles:
+          - $values/clusters/mgmt/keycloak/values.yaml
+    - repoURL: git@github.com:alanhakhyeonsong/telos-gitops.git
+      targetRevision: main
+      ref: values
+    - repoURL: git@github.com:alanhakhyeonsong/telos-gitops.git
+      targetRevision: main
+      path: clusters/mgmt/keycloak/manifests
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: telos-keycloak
+  # DB 비밀번호·관리자 Secret 은 OpenBao 에 값이 들어간 뒤(make configure) ESO 가 만든다. 그 전 Progressing 은 정상이다
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    retry:
+      limit: 10
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m
+    syncOptions:
+      - CreateNamespace=true
+    managedNamespaceMetadata:
+      labels:
+        telos.io/tenant: platform
+        telos.io/purpose: identity       # public Gateway 에 붙는다 (allowedPurposes)
+        telos.io/capability: identity

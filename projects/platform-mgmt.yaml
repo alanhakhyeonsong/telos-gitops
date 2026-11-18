@@ -16,6 +16,8 @@ spec:
     - https://openbao.github.io/openbao-helm
     - https://charts.external-secrets.io
     - https://kyverno.github.io/kyverno
+    - https://cloudnative-pg.github.io/charts
+    - https://codecentric.github.io/helm-charts
     - docker.io/envoyproxy
   # 네임스페이스 규칙: design.md §3.15.1 (ADR 0008)
   destinations:
@@ -39,6 +41,13 @@ spec:
       namespace: telos-external-secrets
     - server: https://kubernetes.default.svc
       namespace: telos-kyverno
+    # PostgreSQL 연산자·공유 Cluster, Keycloak (ADR 0021)
+    - server: https://kubernetes.default.svc
+      namespace: telos-cloudnative-pg
+    - server: https://kubernetes.default.svc
+      namespace: telos-postgresql
+    - server: https://kubernetes.default.svc
+      namespace: telos-keycloak
   # 플랫폼 도구에 필요한 클러스터 범위 리소스만 연다
   clusterResourceWhitelist:
     - group: apiextensions.k8s.io

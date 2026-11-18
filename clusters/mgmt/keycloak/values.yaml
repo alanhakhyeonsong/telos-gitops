@@ -1,0 +1,70 @@
+# Keycloak (Management, ADR 0021). 로컬 프로필 기준 최소 구성
+image:
+  repository: quay.io/keycloak/keycloak
+  # 차트 appVersion(26.8.1)보다 앞선 패치로 고정한다
+  tag: "26.8.2@sha256:c68e286cacd87b942ac1939a0a1481461109d6acd3a57dc496969a319a76bbf0"
+replicas: 1
+nodeSelector:
+  workload: platform
+resources:
+  requests: { cpu: 200m, memory: 512Mi }
+  limits: { memory: 1Gi }
+
+# issuer 는 https://sso.<도메인>/realms/<realm> 하나다. 브라우저와 클러스터 안 도구 모두 이 이름으로 엣지를 거친다 (ADR 0021)
+command:
+  - /opt/keycloak/bin/kc.sh
+  - start
+  - --http-port=8080
+  - --hostname=https://sso.telos.internal
+  # Envoy Gateway 가 X-Forwarded-* 를 붙인다. 백채널(관리 API, 토큰 교환)은 클러스터 안 주소로도 받는다
+  - --hostname-backchannel-dynamic=true
+
+http:
+  relativePath: "/"
+proxy:
+  enabled: true
+  mode: xforwarded
+  http:
+    enabled: true
+cache:
+  stack: custom                         # 단일 인스턴스: 클러스터 캐시(JGroups) 탐색을 쓰지 않는다
+extraEnv: |
+  - name: KC_CACHE
+    value: local
+  - name: JAVA_OPTS_KC_HEAP
+    value: "-XX:MaxRAMPercentage=65"
+  # master realm 관리자 (break-glass, 원본 kv/platform/identity/break-glass). 처음 기동 때만 쓰인다
+  - name: KC_BOOTSTRAP_ADMIN_USERNAME
+    valueFrom:
+      secretKeyRef: { name: keycloak-admin, key: username }
+  - name: KC_BOOTSTRAP_ADMIN_PASSWORD
+    valueFrom:
+      secretKeyRef: { name: keycloak-admin, key: password }
+
+database:
+  vendor: postgres
+  hostname: telos-postgresql-rw.telos-postgresql.svc
+  port: 5432
+  database: keycloak
+  username: keycloak
+  existingSecret: db-keycloak
+  existingSecretKey: password
+dbchecker:
+  enabled: false
+
+securityContext:
+  runAsUser: 1000
+  runAsNonRoot: true
+  allowPrivilegeEscalation: false
+  capabilities: { drop: [ALL] }
+  seccompProfile: { type: RuntimeDefault }
+
+metrics:
+  enabled: true
+health:
+  enabled: true
+serviceMonitor:
+  enabled: false
+# 노출은 telos-gateway 차트 라우트(public, sso.<도메인>)가 한다
+ingress:
+  enabled: false

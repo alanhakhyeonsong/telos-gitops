@@ -33,3 +33,10 @@ routes:
     hostname: openbao.ops.telos.internal
     service: openbao
     port: 8200
+  # Keycloak (public). issuer https://sso.telos.internal/realms/telos (ADR 0021). 브라우저와 클러스터 안 도구가 같은 이름을 쓴다
+  - name: keycloak
+    gateway: public
+    namespace: telos-keycloak
+    hostname: sso.telos.internal
+    service: keycloak-keycloakx-http
+    port: 80

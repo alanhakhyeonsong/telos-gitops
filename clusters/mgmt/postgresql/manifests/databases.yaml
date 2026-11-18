@@ -1,0 +1,14 @@
+# 서비스별 데이터베이스. 소유자는 cluster.yaml 의 managed.roles 계정이다
+apiVersion: postgresql.cnpg.io/v1
+kind: Database
+metadata:
+  name: keycloak
+  annotations:
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+spec:
+  cluster:
+    name: telos-postgresql
+  name: keycloak
+  owner: keycloak
+  ensure: present
+  databaseReclaimPolicy: retain
