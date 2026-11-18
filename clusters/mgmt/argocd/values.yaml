@@ -24,6 +24,13 @@ server:
   resources:
     requests: { cpu: 50m, memory: 64Mi }
     limits: { memory: 256Mi }
+  # issuer(https://sso.telos.internal) TLS 검증용 프로필 CA. Go 는 /etc/ssl/certs 아래 파일을 시스템 루트에 더한다.
+  # ConfigMap telos-ca 는 Ansible(identity_keycloak_baseline)이 만든다 (공개 인증서)
+  volumes:
+    - name: telos-ca
+      configMap: { name: telos-ca, optional: true }
+  volumeMounts:
+    - { name: telos-ca, mountPath: /etc/ssl/certs/telos-ca.crt, subPath: ca.crt, readOnly: true }
 configs:
   # 공개 OCI Helm 저장소 (자격 증명 없음). Envoy Gateway 차트
   repositories:
@@ -37,5 +44,26 @@ configs:
     # 대상 환경은 웹훅을 쓰고 기본값으로 돌린다
     timeout.reconciliation: 60s
     timeout.reconciliation.jitter: 10s
+    # Keycloak OIDC (5-3b, design.md §3.13.8, ADR 0017). 로컬 admin 은 평시 끈다. break-glass 때만 Git 변경으로 켠다
+    url: https://argocd.ops.telos.internal
+    admin.enabled: "false"
+    oidc.config: |
+      name: Keycloak
+      issuer: https://sso.telos.internal/realms/telos
+      clientID: argocd
+      clientSecret: $argocd-oidc:clientSecret
+      requestedScopes: ["openid", "profile", "email", "groups"]
+      enablePKCEAuthentication: true
+  # 운영자 그룹 매핑 (reviews/tool-access-model.md §4.1). 매핑 없는 사용자(개발자 포함)는 권한 없음
+  rbac:
+    policy.default: ""
+    scopes: "[groups]"
+    policy.csv: |
+      # telos-viewers: read
+      g, telos-viewers, role:readonly
+      # telos-operators: operate = 조회 + sync (원하는 상태는 Git 이라 update·delete·override·exec 는 주지 않는다)
+      p, role:telos-operator, applications, sync, */*, allow
+      g, role:telos-operator, role:readonly
+      g, telos-operators, role:telos-operator
   params:
     server.insecure: true   # TLS 는 앞단 Gateway 가 종단한다 (외부 노출 결정 후). 지금은 port-forward 전용

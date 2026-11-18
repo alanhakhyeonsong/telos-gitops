@@ -20,6 +20,10 @@ spec:
     - repoURL: git@github.com:alanhakhyeonsong/telos-gitops.git
       targetRevision: main
       ref: values
+    # OIDC client secret ExternalSecret (5-3b)
+    - repoURL: git@github.com:alanhakhyeonsong/telos-gitops.git
+      targetRevision: main
+      path: clusters/mgmt/argocd/manifests
   destination:
     server: https://kubernetes.default.svc
     namespace: telos-argocd
