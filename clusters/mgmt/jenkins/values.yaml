@@ -120,14 +120,16 @@ controller:
         fullNameFieldName: name
         emailFieldName: email
         groupsFieldName: groups
-        pkceEnabled: true
         logoutFromOpenidProvider: true
         postLogoutRedirectUrl: "https://jenkins.ops.telos.internal/"
         allowTokenAccessWithoutOicSession: true
-        escapeHatchEnabled: true
-        escapeHatchUsername: "${chart-admin-username}"
-        escapeHatchSecret: "${chart-admin-password}"
-        escapeHatchGroup: telos-break-glass
+        # oic-auth 4.7xx 는 PKCE·escape hatch 를 properties 로 받는다. escape hatch 비밀번호는 플러그인이 BCrypt 로 저장한다
+        properties:
+          - "pkce"
+          - escapeHatch:
+              username: "${chart-admin-username}"
+              secret: "${chart-admin-password}"
+              group: telos-break-glass
     # 운영자 그룹 매핑 (reviews/tool-access-model.md §4.1). Run/Replay, Overall/RunScripts, Job/Configure,
     # Credentials 는 break-glass(Overall/Administer)만 (ADR 0016). 매핑 없는 사용자(개발자 포함)는 권한 없음
     authorizationStrategy: |-
