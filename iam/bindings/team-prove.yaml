@@ -1,0 +1,14 @@
+# 시험 테넌트 team-prove (5-4 P7). 팀 전체는 viewer, 사람별로 역할을 올린다. 사용자는 로컬 프로필 시험 사용자다
+apiVersion: iam.telos.io/v1
+kind: PolicyBinding
+metadata: { name: team-prove }
+tenant: team-prove
+bindings:
+  - role: viewer
+    subjects: [{ kind: Group, name: tenant-team-prove }]
+  - role: developer
+    subjects: [{ kind: User, name: prove-dev }]
+  - role: release-manager
+    subjects: [{ kind: User, name: prove-release }]
+  - role: team-admin
+    subjects: [{ kind: User, name: prove-admin }]

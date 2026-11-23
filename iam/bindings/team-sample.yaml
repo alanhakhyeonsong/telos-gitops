@@ -1,0 +1,10 @@
+# 샘플 테넌트 team-sample. 다른 팀 대조군(sample-dev 는 team-prove 리소스에 404) 으로도 쓴다
+apiVersion: iam.telos.io/v1
+kind: PolicyBinding
+metadata: { name: team-sample }
+tenant: team-sample
+bindings:
+  - role: viewer
+    subjects: [{ kind: Group, name: tenant-team-sample }]
+  - role: developer
+    subjects: [{ kind: User, name: sample-dev }]
