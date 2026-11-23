@@ -30,3 +30,9 @@ spec:
         login: true
         passwordSecret:
           name: db-keycloak
+      # 포털 (5-5). 세션, 배포 기록, 감사 기록
+      - name: portal
+        ensure: present
+        login: true
+        passwordSecret:
+          name: db-portal
