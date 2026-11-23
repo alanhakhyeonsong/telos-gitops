@@ -95,11 +95,9 @@ controller:
     - mask-passwords:220.v95819055b_265
     # 파이프라인 도구
     - pipeline-utility-steps:3.810.va_7672d206740
-  # [임시, 팀 단위] 소스 저장소 deploy key. telos-platform 의 make configure 가 Secret 을 만든다 (ADR 0007).
-  # 자격 증명이 시스템 범위라 모든 폴더가 볼 수 있다. 5단계 프로비저너가 폴더 범위 자격 증명으로 옮긴다
+  # 앱 소스 저장소 deploy key 는 여기 마운트하지 않는다. 프로비저너의 앱 JCasC 조각이 Controller 에서 OpenBao(역할 jenkins-scm)로 읽어
+  # 그 multibranch Job 범위 자격 증명으로 둔다 (5-4 P7, design.md §3.14.1)
   additionalExistingSecrets:
-    - name: scm-team-sample-sample-app
-      keyName: ssh-privatekey
     # 공유 라이브러리 저장소(telos-platform) 읽기 전용 키. make configure (ci_library_github) 가 만든다
     - name: scm-telos-platform
       keyName: ssh-privatekey
@@ -162,14 +160,6 @@ controller:
               - credentials:
                   - basicSSHUserPrivateKey:
                       scope: GLOBAL
-                      id: scm-team-sample-sample-app
-                      description: "team-sample/sample-app read-only deploy key (temporary)"
-                      username: git
-                      privateKeySource:
-                        directEntry:
-                          privateKey: "${scm-team-sample-sample-app-ssh-privatekey}"
-                  - basicSSHUserPrivateKey:
-                      scope: GLOBAL
                       id: scm-telos-platform
                       description: "telos-platform read-only deploy key (pipeline library)"
                       username: git
@@ -229,31 +219,12 @@ controller:
                 definition { cps { sandbox(true); script(agentPod('build-platform', '''sh 'probe() { if timeout 5 bash -c "</dev/tcp/$1/$2" 2>/dev/null; then echo "OPEN $1:$2"; else echo "BLOCKED $1:$2"; fi; }; probe "$(echo "$ALPHA_API" | cut -d: -f1)" "$(echo "$ALPHA_API" | cut -d: -f2)"; probe kubernetes.default.svc 443; probe argocd-server.telos-argocd.svc 80; probe jenkins.telos-jenkins.svc 8080; probe github.com 443; if [ -e /var/run/secrets/kubernetes.io/serviceaccount/token ]; then echo "SA_TOKEN mounted"; else echo "SA_TOKEN absent"; fi' ''')) } }
               }
 
-              // 테넌트 team-sample: 멀티테넌시 검증 Job (verify-tenancy.sh)
+              // 테넌트 team-sample: 멀티테넌시 검증 Job (verify-tenancy.sh). 폴더 정의는 build-namespace 차트 조각과 같다
               tenantFolder('team-sample', 'build-team-sample')
               pipelineJob('team-sample/telos-verify-own-cloud') {
                 definition { cps { sandbox(true); script(agentPod('build-team-sample', "sh 'sleep 20'")) } }
               }
-              // 테넌트 team-sample 의 앱 파이프라인 (Jenkinsfile 은 소스 저장소에 있다). multibranch 라야 게시 판정이
-              // SCM head 를 읽는다 (design.md §3.13.10, ADR 0016). 브랜치 발견 시 자동 빌드는 하지 않는다(실행은 포털·수동).
-              // 파라미터(FORCE_TEST_FAILURE)는 Jenkinsfile(telosPipeline)이 정의하므로 브랜치 Job 의 첫 빌드 뒤에 생긴다
-              multibranchPipelineJob('team-sample/sample-app') {
-                branchSources {
-                  branchSource {
-                    source {
-                      git {
-                        id('team-sample-sample-app')
-                        remote('git@github.com:alanhakhyeonsong/telos-sample-app.git')
-                        credentialsId('scm-team-sample-sample-app')
-                        traits { gitBranchDiscovery() }
-                      }
-                    }
-                    strategy { allBranchesSame { props { suppressAutomaticTriggering() } } }
-                  }
-                }
-                factory { workflowBranchProjectFactory { scriptPath('Jenkinsfile') } }
-                orphanedItemStrategy { discardOldItems { numToKeep(5) } }
-              }
+              // 앱 파이프라인(multibranch <tenant>/<app>)은 프로비저너의 앱 JCasC 조각이 만든다 (5-4 P7)
               pipelineJob('team-sample/telos-verify-other-cloud') {
                 definition { cps { sandbox(true); script(agentPod('build-platform', "sh 'echo should-not-run'")) } }
               }
@@ -282,14 +253,8 @@ agent:
           operator: Equal
           value: ci-build
           effect: NoSchedule
-# 테넌트별 cloud. 프로비저너(5단계) 전까지는 tenants/<id>.yaml 을 추가할 때 여기에도 추가한다.
-# 두 곳이 어긋나면 telos-platform 의 make verify-tenancy 가 잡는다
-additionalClouds:
-  build-team-sample:
-    kubernetesURL: https://kubernetes.default
-    agent:
-      namespace: telos-build-team-sample
-      containerCap: 1
+# 테넌트별 cloud build-<tenant> 와 폴더는 build-namespace 차트의 JCasC 조각(ConfigMap jenkins-casc-<tenant>)이 만든다 (D4, 5-4 P7).
+# 같은 이름 cloud 를 여기(additionalClouds)에 두지 않는다
 persistence:
   size: 8Gi
   # OpenBao 전용 audience 의 projected ServiceAccount 토큰 (ADR 0016). API 서버 기본 audience 토큰은 OpenBao 가 받지 않는다

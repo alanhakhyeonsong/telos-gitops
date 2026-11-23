@@ -7,6 +7,32 @@ ciEngine:
   podLabels:
     app.kubernetes.io/component: jenkins-controller
   ports: [8080, 50000]
+  # 테넌트 cloud·폴더 JCasC 조각 (templates/jenkins-casc.yaml). Agent 값은 clusters/mgmt/jenkins/values.yaml 의 agent 와 같게 둔다
+  casc:
+    enabled: true
+    # 플랫폼 테넌트 cloud(build-platform)는 Jenkins 차트 기본 cloud 다
+    excludeTenants: [platform]
+    label: jenkins-jenkins-config
+    agent:
+      jenkinsUrl: "http://jenkins.telos-jenkins.svc.cluster.local:8080"
+      jenkinsTunnel: "jenkins-agent.telos-jenkins.svc.cluster.local:50000"
+      image: "jenkins/inbound-agent:3395.v6e5377b_0fb_3c-5-jdk25"
+      containerCap: 1
+      connectTimeout: 600
+      nodeSelector: "workload=ci-build"
+      resources:
+        requests: { cpu: 200m, memory: 256Mi }
+        limits: { cpu: 512m, memory: 512Mi }
+      podYaml: |-
+        apiVersion: v1
+        kind: Pod
+        spec:
+          automountServiceAccountToken: false   # Agent 는 Kubernetes API 를 쓰지 않는다
+          tolerations:
+            - key: dedicated
+              operator: Equal
+              value: ci-build
+              effect: NoSchedule
 quota:
   pods: "4"
   requestsCpu: "4"

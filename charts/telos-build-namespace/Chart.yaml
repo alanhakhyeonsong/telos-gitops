@@ -1,5 +1,5 @@
 apiVersion: v2
 name: telos-build-namespace
-description: 테넌트 빌드 네임스페이스 (네임스페이스, 기본 차단 NetworkPolicy, ResourceQuota, LimitRange)
+description: 테넌트 빌드 네임스페이스 (네임스페이스, 기본 차단 NetworkPolicy, ResourceQuota, LimitRange, Jenkins 테넌트 cloud·폴더 JCasC 조각)
 type: application
-version: 0.1.0
+version: 0.2.0

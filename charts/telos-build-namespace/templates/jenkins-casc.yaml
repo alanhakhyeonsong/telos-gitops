@@ -1,0 +1,78 @@
+{{- /*
+테넌트 빌드 cloud build-<tenant> 와 Jenkins 폴더 <tenant> (D4, design.md §3.14.1, 5-4 P7).
+Jenkins 차트의 config-reload sidecar 가 라벨 jenkins-jenkins-config=true ConfigMap 을 casc_configs/<데이터 키> 로 쓰고 JCasC 를 다시 불러온다.
+- clouds 목록은 파일끼리 합쳐진다(2026-11-20 실측). 같은 이름 cloud 를 Jenkins values(additionalClouds)에 두지 않는다
+- 앱 Job 조각(프로비저너, telos-<tenant>-10-app-<app>.yaml)이 이 파일(…-00-tenant.yaml) 뒤에 불러와지도록 이름을 정한다
+- JCasC 는 ${...} 를 변수로 바꾼다. Agent 인자는 ^${...} 로 그대로 둔다
+*/ -}}
+{{- if and .Values.ciEngine.casc.enabled (not (has .Values.tenant .Values.ciEngine.casc.excludeTenants)) }}
+{{- $t := .Values.tenant }}
+{{- $ns := include "build.namespace" . }}
+{{- $a := .Values.ciEngine.casc.agent }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: jenkins-casc-{{ $t }}
+  namespace: {{ .Values.ciEngine.namespace }}
+  labels:
+    {{ .Values.ciEngine.casc.label }}: "true"
+    telos.io/tenant: {{ $t }}
+    app.kubernetes.io/managed-by: telos
+data:
+  telos-{{ $t }}-00-tenant.yaml: |
+    jenkins:
+      clouds:
+        - kubernetes:
+            name: "build-{{ $t }}"
+            namespace: "{{ $ns }}"
+            serverUrl: "https://kubernetes.default"
+            jenkinsUrl: "{{ $a.jenkinsUrl }}"
+            jenkinsTunnel: "{{ $a.jenkinsTunnel }}"
+            skipTlsVerify: false
+            usageRestricted: true
+            containerCapStr: "{{ $a.containerCap }}"
+            connectTimeout: "5"
+            readTimeout: "15"
+            maxRequestsPerHostStr: "32"
+            retentionTimeout: "5"
+            waitForPodSec: "{{ $a.connectTimeout }}"
+            podLabels:
+              - key: "jenkins/jenkins-jenkins-agent"
+                value: "true"
+            templates:
+              - name: "default"
+                namespace: "{{ $ns }}"
+                containers:
+                  - name: "jnlp"
+                    alwaysPullImage: false
+                    args: "^${computer.jnlpmac} ^${computer.name}"
+                    envVars:
+                      - envVar:
+                          key: "JENKINS_URL"
+                          value: "{{ $a.jenkinsUrl }}/"
+                    image: "{{ $a.image }}"
+                    privileged: "false"
+                    resourceLimitCpu: {{ $a.resources.limits.cpu }}
+                    resourceLimitMemory: {{ $a.resources.limits.memory }}
+                    resourceRequestCpu: {{ $a.resources.requests.cpu }}
+                    resourceRequestMemory: {{ $a.resources.requests.memory }}
+                    ttyEnabled: false
+                    workingDir: /home/jenkins/agent
+                idleMinutes: 0
+                instanceCap: 2147483647
+                label: "jenkins-jenkins-agent "
+                nodeSelector: "{{ $a.nodeSelector }}"
+                nodeUsageMode: "NORMAL"
+                podRetention: Never
+                showRawYaml: true
+                serviceAccount: "default"
+                slaveConnectTimeoutStr: "{{ $a.connectTimeout }}"
+                yaml: |-
+                  {{- $a.podYaml | nindent 18 }}
+                yamlMergeStrategy: merge
+                inheritYamlMergeStrategy: false
+    jobs:
+      - script: |
+          // 테넌트 폴더는 자기 cloud(build-{{ $t }})만 쓸 수 있다 (usageRestricted + 폴더 허용 목록)
+          folder('{{ $t }}') { properties { kubernetesFolderProperty { permittedClouds(['build-{{ $t }}']) } } }
+{{- end }}
