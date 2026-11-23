@@ -54,6 +54,8 @@ configs:
       clientSecret: $argocd-oidc:clientSecret
       requestedScopes: ["openid", "profile", "email", "groups"]
       enablePKCEAuthentication: true
+      # 포털 조회 계정(Keycloak 서비스 계정 telos-portal-cd-read, 5-5)의 Bearer 토큰 aud. 사람 로그인은 clientID(argocd)
+      allowedAudiences: ["argocd", "argocd-api"]
   # 운영자 그룹 매핑 (reviews/tool-access-model.md §4.1). 매핑 없는 사용자(개발자 포함)는 권한 없음
   rbac:
     policy.default: ""
@@ -65,5 +67,9 @@ configs:
       p, role:telos-operator, applications, sync, */*, allow
       g, role:telos-operator, role:readonly
       g, telos-operators, role:telos-operator
+      # 포털 조회 계정 (5-5, ADR 0017: 도구당 조회 계정, 전 테넌트 공유. 테넌트 구분은 포털 평가기가 한다). sync 는 주지 않는다
+      p, role:telos-portal-read, applications, get, */*, allow
+      p, role:telos-portal-read, projects, get, *, allow
+      g, telos-portal-cd-read, role:telos-portal-read
   params:
     server.insecure: true   # TLS 는 앞단 Gateway 가 종단한다 (외부 노출 결정 후). 지금은 port-forward 전용
