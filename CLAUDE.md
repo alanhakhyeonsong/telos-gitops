@@ -41,7 +41,7 @@ telos-gitops/
 - `default` AppProject 를 쓰지 않는다. 모든 Application 은 `projects/` 의 프로젝트를 가리킨다.
 - AppProject 의 `sourceRepos`, `destinations`, `clusterResourceWhitelist` 는 필요한 만큼만 연다. 새 도구를 넣으면 목적지 네임스페이스를 명시적으로 추가한다.
 - 네임스페이스 규칙(ADR 0008): 플랫폼 도구 `telos-<도구>`, 테넌트 영역 `telos-<역할>-<tenant>`, 사용자 앱 `app-<tenant>-<app>`. 네임스페이스에 `telos.io/tenant`, `telos.io/purpose` 라벨을 단다.
-- 테넌트 추가는 `tenants/<id>.yaml` 파일 하나로 시작한다. 테넌트 ID 는 RFC 1123 라벨이고 바꾸지 않는다. 프로비저너(5단계) 전까지는 `clusters/mgmt/jenkins/values.yaml` 의 `additionalClouds` 와 테넌트 폴더(Job DSL)도 함께 추가하고, `telos-platform` 의 `make verify-tenancy` 로 어긋남을 확인한다.
+- 테넌트 추가는 `tenants/<id>.yaml` 파일 하나로 시작한다. 테넌트 ID 는 RFC 1123 라벨이고 바꾸지 않는다. Jenkins cloud·폴더는 `telos-build-namespace` 차트가 JCasC 조각(`jenkins-casc-<id>`)으로 만들고, 레지스트리·저장소 키·대상 클러스터 테넌트 오브젝트·앱 Job 은 프로비저너(`telos-platform` 의 `make provision`)가 만든다. Jenkins values 에 테넌트 cloud·앱 Job 을 손으로 넣지 않는다.
 - 도구 이름이 아니라 역할(capability)로 연결한다(ADR 0009). 빌드 네임스페이스에서 역할 서비스로 가는 경로는 `telos.io/capability` 라벨로 연다.
 - `charts/telos-app` 을 고치면 `Chart.yaml` 버전을 올린다(semver, values 호환이 깨지면 major). `ci/` 픽스처 전부 `helm lint`·`helm template` 이 통과하고 `ci/invalid/` 는 모두 실패해야 한다.
 
