@@ -1,0 +1,7 @@
+apiVersion: v2
+name: telos-cert-manager-webhook-dnsplus
+description: cert-manager ACME DNS-01 webhook 솔버 (NHN Cloud DNS Plus, ADR 0025). webhook-example 차트를 바탕으로 격리 통제를 더했다
+type: application
+version: 0.1.0
+# 솔버 코드 telos-platform/cert-manager-webhook-dnsplus 의 버전. 이미지는 태그가 아니라 image.digest 로 고정한다
+appVersion: "0.1.0"

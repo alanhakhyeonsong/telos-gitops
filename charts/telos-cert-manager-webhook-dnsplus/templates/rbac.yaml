@@ -1,0 +1,104 @@
+{{- $name := include "dnsplus.fullname" . }}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: {{ $name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "dnsplus.labels" . | nindent 4 }}
+---
+# appkey Secret 은 이름을 지정해 get 만 허용한다 (ADR 0025 Secret 읽기는 솔버 ServiceAccount 만).
+# 이름은 솔버 코드 상수(dnsplus-appkey)와 부트스트랩(bootstrap_secrets)이 만드는 이름이다. list·watch 는 주지 않는다
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: {{ $name }}:appkey-reader
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "dnsplus.labels" . | nindent 4 }}
+rules:
+  - apiGroups: [""]
+    resources: ["secrets"]
+    resourceNames: ["dnsplus-appkey"]
+    verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ $name }}:appkey-reader
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "dnsplus.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: {{ $name }}:appkey-reader
+subjects:
+  - kind: ServiceAccount
+    name: {{ $name }}
+    namespace: {{ .Release.Namespace }}
+---
+{{- if .Values.authenticationReader.create }}
+# 확장 apiserver 표준 권한 1: kube-system/extension-apiserver-authentication ConfigMap 읽기.
+# kube-apiserver 가 프록시한 요청의 requestheader 클라이언트 CA 를 여기서 읽는다. 없으면 모든 요청이 익명으로 거부된다.
+# Telos 는 AppProject 에 kube-system 을 열지 않으려고 create: false 로 두고, 같은 이름으로 부트스트랩(Ansible)이 만든다
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: {{ $name }}:webhook-authentication-reader
+  namespace: kube-system
+  labels:
+    {{- include "dnsplus.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: extension-apiserver-authentication-reader
+subjects:
+  - kind: ServiceAccount
+    name: {{ $name }}
+    namespace: {{ .Release.Namespace }}
+---
+{{- end }}
+# 확장 apiserver 표준 권한 2: 인증·인가 위임 (TokenReview, SubjectAccessReview 생성)
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ $name }}:auth-delegator
+  labels:
+    {{- include "dnsplus.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: system:auth-delegator
+subjects:
+  - kind: ServiceAccount
+    name: {{ $name }}
+    namespace: {{ .Release.Namespace }}
+---
+# cert-manager 컨트롤러가 솔버 API 를 부를 권한 (webhook-example 의 domain-solver).
+# flowcontrol 읽기 권한은 넣지 않는다: cert-manager v1.21 프레임워크가 EnablePriorityAndFairness 를 끈다
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: {{ $name }}:domain-solver
+  labels:
+    {{- include "dnsplus.labels" . | nindent 4 }}
+rules:
+  - apiGroups: [{{ include "dnsplus.groupName" . | quote }}]
+    resources: ["*"]
+    verbs: ["create"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: {{ $name }}:domain-solver
+  labels:
+    {{- include "dnsplus.labels" . | nindent 4 }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: {{ $name }}:domain-solver
+subjects:
+  - kind: ServiceAccount
+    name: {{ .Values.certManager.serviceAccountName }}
+    namespace: {{ .Values.certManager.namespace }}

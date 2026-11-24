@@ -1,0 +1,53 @@
+# 서빙 인증서 (webhook-example 과 같은 자체 서명 CA 패턴). ACME ClusterIssuer 를 쓰지 않는다 (순환 의존)
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: {{ include "dnsplus.fullname" . }}-selfsign
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "dnsplus.labels" . | nindent 4 }}
+spec:
+  selfSigned: {}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: {{ include "dnsplus.caName" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "dnsplus.labels" . | nindent 4 }}
+spec:
+  secretName: {{ include "dnsplus.caName" . }}
+  duration: 43800h # 5년
+  issuerRef:
+    name: {{ include "dnsplus.fullname" . }}-selfsign
+  commonName: "ca.{{ include "dnsplus.fullname" . }}.cert-manager"
+  isCA: true
+---
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: {{ include "dnsplus.caName" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "dnsplus.labels" . | nindent 4 }}
+spec:
+  ca:
+    secretName: {{ include "dnsplus.caName" . }}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: {{ include "dnsplus.servingCertName" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "dnsplus.labels" . | nindent 4 }}
+spec:
+  secretName: {{ include "dnsplus.servingCertName" . }}
+  duration: 8760h # 1년
+  issuerRef:
+    name: {{ include "dnsplus.caName" . }}
+  dnsNames:
+    - {{ include "dnsplus.fullname" . }}
+    - {{ include "dnsplus.fullname" . }}.{{ .Release.Namespace }}
+    - {{ include "dnsplus.fullname" . }}.{{ .Release.Namespace }}.svc

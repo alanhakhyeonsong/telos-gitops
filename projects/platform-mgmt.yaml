@@ -53,6 +53,9 @@ spec:
       namespace: app-platform-portal-api
     - server: https://kubernetes.default.svc
       namespace: app-platform-portal-web
+    # DNS-01 솔버 전용 네임스페이스 (ADR 0025, clusters/mgmt-kr1/cert-manager-webhook-dnsplus)
+    - server: https://kubernetes.default.svc
+      namespace: telos-cert-manager-dnsplus
   # 플랫폼 도구에 필요한 클러스터 범위 리소스만 연다
   clusterResourceWhitelist:
     - group: apiextensions.k8s.io
@@ -85,5 +88,8 @@ spec:
     # 포털 이미지 서명 검증 (clusters/mgmt/portal, 5-5 P7)
     - group: policies.kyverno.io
       kind: ImageValidatingPolicy
+    # DNS-01 솔버 API 등록 v1alpha1.acme.telos.io (ADR 0025). ClusterRole·ClusterRoleBinding 은 위에서 이미 연다
+    - group: apiregistration.k8s.io
+      kind: APIService
   orphanedResources:
     warn: true

@@ -1,0 +1,21 @@
+# 클러스터 mgmt-kr1 (nhncloud 프로필, ADR 0024·0025)
+image:
+  repository: ghcr.io/alanhakhyeonsong/telos-cert-manager-webhook-dnsplus
+  # 첫 이미지는 운영자 Mac 에서 빌드해 GHCR 비공개에 push 했다 (telos-platform/cert-manager-webhook-dnsplus/README.md).
+  # 자리표시가 남아 있으면 차트가 렌더링을 거부한다 (형식 sha256:<64자리 hex>)
+  digest: "sha256:acd90bd2cf0a877727db5dbf535ab8283224cf131589c2584382358a9d839e4a"   # 0.1.0, 2026-11-25 운영자 Mac buildx linux/amd64
+# GHCR 비공개 읽기 전용 pull Secret. 부트스트랩이 솔버 네임스페이스에만 만든다 (2026-11-25 결정)
+imagePullSecrets:
+  - ghcr-pull
+# kube-system RoleBinding 은 부트스트랩이 만든다 (AppProject platform-mgmt 에 kube-system 을 열지 않는다)
+authenticationReader:
+  create: false
+certManager:
+  namespace: telos-cert-manager
+  serviceAccountName: cert-manager
+networkPolicy:
+  enabled: true
+  # NKS kube-apiserver 엔드포인트는 VPC 대역(192.168.0.0/16) 안의 6443 이다 (2026-11-25 실측, endpointslice kubernetes 3개)
+  apiServer:
+    cidrs: [192.168.0.0/16]
+    ports: [443, 6443]

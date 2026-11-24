@@ -1,0 +1,54 @@
+{{- if .Values.networkPolicy.enabled }}
+{{- /*
+솔버 Pod 네트워크 (ADR 0025 네트워크·권한 항목). CNI 가 NetworkPolicy 를 집행해야 효과가 있다 (대상 클러스터에서 확인).
+- ingress: webhook 포트만. kube-apiserver 가 APIService 로 부르는데 apiserver 출발 주소(노드·관리형 컨트롤 플레인)가
+  고정되어 있지 않아 출발지는 제한하지 않는다. 요청은 apiserver 인증·인가 위임을 거친다
+- egress: DNS(kube-dns), DNS Plus API(TCP 443, 공인 대역), kube-apiserver(Secret 읽기, 인증·인가 위임)
+*/}}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ include "dnsplus.fullname" . }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "dnsplus.labels" . | nindent 4 }}
+spec:
+  podSelector:
+    matchLabels:
+      {{- include "dnsplus.selectorLabels" . | nindent 6 }}
+  policyTypes: ["Ingress", "Egress"]
+  ingress:
+    - ports:
+        - { protocol: TCP, port: {{ .Values.securePort }} }
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - { protocol: UDP, port: 53 }
+        - { protocol: TCP, port: 53 }
+    # DNS Plus API (dnsplus.api.nhncloudservice.com). NetworkPolicy 는 이름으로 제한할 수 없고 API 주소가 고정되어 있지 않아
+    # 공인 대역 전체의 TCP 443 을 연다. 사설 대역을 빼서 클러스터 안 서비스로는 이 규칙으로 나가지 못한다
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16]
+      ports:
+        - { protocol: TCP, port: 443 }
+    {{- with .Values.networkPolicy.apiServer }}
+    # kube-apiserver (엔드포인트 주소 기준, values networkPolicy.apiServer)
+    - to:
+        {{- range .cidrs }}
+        - ipBlock:
+            cidr: {{ . }}
+        {{- end }}
+      ports:
+        {{- range .ports }}
+        - { protocol: TCP, port: {{ . }} }
+        {{- end }}
+    {{- end }}
+{{- end }}

@@ -1,0 +1,44 @@
+# cert-manager DNS-01 webhook 솔버 (ADR 0025). 클러스터별 값은 clusters/<CLUSTER_ID>/cert-manager-webhook-dnsplus/values.yaml
+
+# ClusterIssuer 의 webhook.groupName 과 같아야 한다 (charts/telos-gateway issuer.yaml). 솔버 코드도 이 값만 받는다
+groupName: acme.telos.io
+
+# 솔버를 부르는 cert-manager 컨트롤러 ServiceAccount (upstream 차트 v1.21.3 기본 이름 cert-manager)
+certManager:
+  namespace: telos-cert-manager
+  serviceAccountName: cert-manager
+
+image:
+  repository: ghcr.io/alanhakhyeonsong/telos-cert-manager-webhook-dnsplus
+  # 필수. sha256:<64자리 hex>. 태그로 배포하지 않는다 (ADR 0025 빌드 항목)
+  digest: ""
+  pullPolicy: IfNotPresent
+
+# 비공개 GHCR 읽기 전용 pull Secret 이름 (부트스트랩이 솔버 네임스페이스에 만든다)
+imagePullSecrets:
+  - ghcr-pull
+
+nodeSelector:
+  workload: platform
+tolerations: []
+
+resources:
+  requests: { cpu: 10m, memory: 64Mi }
+  limits: { memory: 192Mi }
+
+# 컨테이너가 듣는 HTTPS 포트. 비루트라 1024 이상을 쓴다. Service 는 443 으로 받는다
+securePort: 8443
+
+logLevel: 2
+
+networkPolicy:
+  enabled: true
+  # kube-apiserver 로 가는 egress (Secret 읽기, 인증·인가 위임). NetworkPolicy 는 DNAT 뒤 실제 엔드포인트 IP·포트로 판정하므로
+  # Service ClusterIP 가 아니라 `kubernetes` 엔드포인트 주소를 적는다. 기본값은 사설 대역 전체라 넓다. 실측 후 좁힌다
+  apiServer:
+    cidrs: [10.0.0.0/8, 172.16.0.0/12, 192.168.0.0/16]
+    ports: [443, 6443]
+# kube-system 의 extension-apiserver-authentication-reader RoleBinding 을 이 차트가 만들지.
+# false 면 같은 이름(<릴리스>:webhook-authentication-reader)을 다른 경로(Telos 는 부트스트랩)가 만들어야 한다
+authenticationReader:
+  create: true

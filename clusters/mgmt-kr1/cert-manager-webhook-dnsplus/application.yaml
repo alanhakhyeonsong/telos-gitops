@@ -1,0 +1,46 @@
+# cert-manager DNS-01 webhook 솔버 (NHN Cloud DNS Plus, ADR 0025). mgmt-kr1 에만 둔다 (appkey 사본을 늘리지 않는다)
+# 코드: telos-platform/cert-manager-webhook-dnsplus, 차트: charts/telos-cert-manager-webhook-dnsplus
+# 네임스페이스와 appkey Secret(dnsplus-appkey), pull Secret(ghcr-pull)은 부트스트랩이 먼저 만든다 (bootstrap_secrets)
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: cert-manager-webhook-dnsplus
+  namespace: telos-argocd
+  annotations:
+    # cert-manager(wave 0) 의 CRD 와 cainjector 뒤. Gateway(wave 1) 인증서 발급 전에 뜨도록 같은 wave 1 에 둔다
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  project: platform-mgmt
+  sources:
+    - repoURL: git@github.com:alanhakhyeonsong/telos-gitops.git
+      targetRevision: main
+      path: charts/telos-cert-manager-webhook-dnsplus
+      helm:
+        releaseName: cert-manager-webhook-dnsplus
+        valueFiles:
+          - $values/clusters/mgmt-kr1/cert-manager-webhook-dnsplus/values.yaml
+    - repoURL: git@github.com:alanhakhyeonsong/telos-gitops.git
+      targetRevision: main
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: telos-cert-manager-dnsplus
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    # 의존 대상(CRD, 네임스페이스, Secret)이 아직 없을 때를 위해 재시도한다 (app-of-apps 는 wave 순서를 보장하지 않는다)
+    retry:
+      limit: 10
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m
+    syncOptions:
+      - CreateNamespace=true
+    # 네임스페이스 라벨 (design.md §3.15.1). 부트스트랩이 만든 라벨과 같다
+    managedNamespaceMetadata:
+      labels:
+        telos.io/tenant: platform
+        telos.io/purpose: platform-tool
+        telos.io/capability: tls-issuer

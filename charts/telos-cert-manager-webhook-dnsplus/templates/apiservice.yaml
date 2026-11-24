@@ -1,0 +1,17 @@
+# cert-manager 가 v1alpha1.acme.telos.io 로 솔버를 부른다. caBundle 은 cainjector 가 서빙 인증서의 CA 로 채운다
+apiVersion: apiregistration.k8s.io/v1
+kind: APIService
+metadata:
+  name: v1alpha1.{{ include "dnsplus.groupName" . }}
+  labels:
+    {{- include "dnsplus.labels" . | nindent 4 }}
+  annotations:
+    cert-manager.io/inject-ca-from: "{{ .Release.Namespace }}/{{ include "dnsplus.servingCertName" . }}"
+spec:
+  group: {{ include "dnsplus.groupName" . }}
+  groupPriorityMinimum: 1000
+  versionPriority: 15
+  service:
+    name: {{ include "dnsplus.fullname" . }}
+    namespace: {{ .Release.Namespace }}
+  version: v1alpha1
