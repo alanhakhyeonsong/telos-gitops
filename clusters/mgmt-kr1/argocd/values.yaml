@@ -13,9 +13,10 @@ redis:
     requests: { cpu: 50m, memory: 64Mi }
     limits: { memory: 128Mi }
 controller:
+  # 768Mi 에서 첫 동기화 중 OOMKilled 6회 (2026-11-25 mgmt-kr1 실측). 노드 8 GB 라 여유를 둔다
   resources:
-    requests: { cpu: 250m, memory: 256Mi }
-    limits: { memory: 768Mi }
+    requests: { cpu: 250m, memory: 512Mi }
+    limits: { memory: 1536Mi }
 repoServer:
   resources:
     requests: { cpu: 100m, memory: 128Mi }
