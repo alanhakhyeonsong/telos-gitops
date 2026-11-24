@@ -191,6 +191,11 @@ spec:
           mountPath: {{ $v.secrets.mountPath }}
           readOnly: true
         {{- end }}
+        {{- range $i, $c := $v.config.existing }}
+        - name: existing-config-{{ $i }}
+          mountPath: {{ $c.mountPath }}
+          readOnly: true
+        {{- end }}
   volumes:
     - name: tmp
       emptyDir:
@@ -204,5 +209,10 @@ spec:
     - name: secret-files
       secret:
         secretName: {{ $name }}-secret-files
+    {{- end }}
+    {{- range $i, $c := $v.config.existing }}
+    - name: existing-config-{{ $i }}
+      configMap:
+        name: {{ $c.name }}
     {{- end }}
 {{- end -}}

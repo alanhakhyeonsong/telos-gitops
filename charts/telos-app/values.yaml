@@ -64,6 +64,9 @@ config:
   env: {}
   files: {}
   mountPath: /config
+  # 같은 네임스페이스에 이미 있는 ConfigMap 을 읽기 전용으로 마운트한다 (0.2.0). 차트 밖에서 만든 설정(예: 포털 인가 정책)을 붙일 때 쓴다
+  # 항목: { name: <ConfigMap 이름>, mountPath: <절대 경로> }. /tmp, config.mountPath, secrets.mountPath 와 겹치면 안 된다
+  existing: []
 
 # ExternalSecret 참조만 둔다. Secret 값을 Git 에 넣지 않는다 (telos-gitops CLAUDE.md, design.md §3.6)
 # env, files 항목 형식: { name: <환경변수 또는 파일 이름>, key: <원격 키>, property: <선택> }

@@ -102,7 +102,19 @@
       "properties": {
         "env": { "$ref": "#/definitions/stringMap" },
         "files": { "type": "object", "additionalProperties": { "type": "string" } },
-        "mountPath": { "type": "string", "pattern": "^/" }
+        "mountPath": { "type": "string", "pattern": "^/" },
+        "existing": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "mountPath"],
+            "properties": {
+              "name": { "type": "string", "pattern": "^[a-z0-9]([-a-z0-9.]*[a-z0-9])?$", "maxLength": 253 },
+              "mountPath": { "type": "string", "pattern": "^/[A-Za-z0-9_./-]*$" }
+            }
+          }
+        }
       }
     },
     "secrets": {

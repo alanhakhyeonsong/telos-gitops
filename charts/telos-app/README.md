@@ -14,7 +14,7 @@
 
 일회성 Job, Helm 훅(마이그레이션 등)은 이 차트 범위 밖이다.
 
-ConfigMap 과 ExternalSecret 은 `config.*`, `secrets.*` 에 값이 있을 때만 만든다. PDB 는 유효 복제 수(HPA 를 쓰면 `minReplicas`)가 2 이상일 때만 만든다.
+ConfigMap 과 ExternalSecret 은 `config.*`, `secrets.*` 에 값이 있을 때만 만든다. `config.existing`(0.2.0)은 같은 네임스페이스에 이미 있는 ConfigMap 을 읽기 전용으로 붙인다(차트 밖에서 만든 설정, 예: 포털 인가 정책). 마운트 경로는 `/tmp`·`config.mountPath`·`secrets.mountPath` 와 겹칠 수 없다. PDB 는 유효 복제 수(HPA 를 쓰면 `minReplicas`)가 2 이상일 때만 만든다.
 
 ## values 계층
 

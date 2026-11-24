@@ -35,6 +35,15 @@ values 검증. 모든 템플릿 맨 위에서 부른다. 스키마(values.schema
 {{- if not $v.resources.requests.cpu -}}{{- fail "autoscaling 을 켜면 resources.requests.cpu 가 필요합니다 (CPU 사용률 기준)" -}}{{- end -}}
 {{- end -}}
 
+{{- /* 기존 ConfigMap 마운트 (0.2.0): 쓰기 경로·다른 마운트와 겹치지 않게, 상위 경로 이동 없이 */ -}}
+{{- range $v.config.existing -}}
+{{- $p := trimSuffix "/" .mountPath -}}
+{{- if or (contains ".." $p) (eq $p "") (eq $p "/") -}}{{- fail (printf "config.existing mountPath 가 올바르지 않습니다: %q" .mountPath) -}}{{- end -}}
+{{- range $taken := list "/tmp" (trimSuffix "/" $v.config.mountPath) (trimSuffix "/" $v.secrets.mountPath) -}}
+{{- if or (eq $p $taken) (hasPrefix (printf "%s/" $taken) $p) (hasPrefix (printf "%s/" $p) $taken) -}}{{- fail (printf "config.existing mountPath %q 가 %q 와 겹칩니다" $p $taken) -}}{{- end -}}
+{{- end -}}
+{{- end -}}
+
 {{- /* 포트: 비루트 컨테이너는 1024 미만 포트를 열 수 없다 */ -}}
 {{- if lt (int $v.containerPort) 1024 -}}{{- fail (printf "containerPort 는 1024 이상이어야 합니다 (비루트 실행): %v" $v.containerPort) -}}{{- end -}}
 {{- if eq (int $v.observability.metrics.port) (int $v.containerPort) -}}{{- fail "observability.metrics.port 가 containerPort 와 같습니다. 메트릭 포트를 분리하세요" -}}{{- end -}}
