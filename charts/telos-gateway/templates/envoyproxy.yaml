@@ -2,7 +2,39 @@
 Gateway 별 데이터 평면 설정 (ADR 0024). gateways.<이름>.service 가 있는 Gateway 만 만든다 (로컬은 없음).
   service      : Envoy Service. 클라우드 LB annotation, 고정 IP(loadBalancerIP), externalTrafficPolicy
   proxyProtocol: LB 가 PROXY 프로토콜로 원래 클라이언트 IP 를 넘길 때 true (헤더 필수) 또는 {optional: true} (헤더 없는 연결도 받음)
+클래스 단위(gatewayClass.envoyProxy, N6 계약 D4): GatewayClass parametersRef 가 가리키는 EnvoyProxy gatewayclass.
+  Gateway 를 차트 밖(프로비저너)에서 만드는 대상 클러스터가 쓴다. Gateway 단위 service 가 있으면 그쪽이 우선한다 (Envoy Gateway 규칙)
 */}}
+{{- with .Values.gatewayClass.envoyProxy }}
+{{- $svc := .service | default dict }}
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: EnvoyProxy
+metadata:
+  name: gatewayclass
+  # Envoy Gateway 는 GatewayClass parametersRef 의 EnvoyProxy 를 컨트롤러 네임스페이스에서만 받는다
+  namespace: {{ .namespace }}
+spec:
+  provider:
+    type: Kubernetes
+    kubernetes:
+      envoyService:
+        type: LoadBalancer
+        {{- with $svc.loadBalancerIP }}
+        loadBalancerIP: {{ . | quote }}
+        {{- end }}
+        externalTrafficPolicy: {{ $svc.externalTrafficPolicy | default "Cluster" }}
+        {{- with $svc.annotations }}
+        annotations:
+          {{- range $k, $v := . }}
+          {{ $k }}: {{ $v | toString | quote }}
+          {{- end }}
+        {{- end }}
+      {{- with .envoyDeployment }}
+      envoyDeployment:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+{{- end }}
 {{- range $name, $gw := .Values.gateways }}
 {{- with $gw.service }}
 ---

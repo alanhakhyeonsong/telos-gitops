@@ -4,7 +4,17 @@ metadata:
   name: {{ .Values.gatewayClass.name }}
 spec:
   controllerName: {{ .Values.gatewayClass.controllerName }}
+  {{- /* 클래스 단위 데이터 평면 설정 (N6 계약 D4). 이 클래스를 쓰는 모든 Gateway(프로비저너가 만든 것 포함)가 물려받는다 */}}
+  {{- if .Values.gatewayClass.envoyProxy }}
+  parametersRef:
+    group: gateway.envoyproxy.io
+    kind: EnvoyProxy
+    name: gatewayclass
+    namespace: {{ required "gatewayClass.envoyProxy.namespace (Envoy Gateway 컨트롤러 네임스페이스)" .Values.gatewayClass.envoyProxy.namespace }}
+  {{- end }}
 {{- range $name, $gw := .Values.gateways }}
+{{- /* external: Gateway 는 다른 곳(프로비저너)이 만든다. 여기서는 Gateway·인증서를 만들지 않고 부속 정책(templates/envoyproxy.yaml)만 둔다 */}}
+{{- if not $gw.external }}
 {{- if $gw.hostnames }}
 ---
 apiVersion: cert-manager.io/v1
@@ -92,4 +102,5 @@ spec:
               telos.io/tenant: {{ $t }}
               telos.io/purpose: app
     {{- end }}
+{{- end }}
 {{- end }}

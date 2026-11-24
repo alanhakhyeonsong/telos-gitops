@@ -1,7 +1,7 @@
 domain: ""
 issuer:
   name: telos-ca       # ClusterIssuer 이름. 모든 Certificate 가 이 이름을 가리킨다
-  type: ca             # ca (프로필 CA) | acme (templates/issuer.yaml)
+  type: ca             # ca (프로필 CA) | acme | none (ClusterIssuer 를 만들지 않는다, templates/issuer.yaml)
   caSecret: telos-ca
   acme: {}
 # Envoy 데이터 평면 Deployment 설정 (EnvoyProxy 를 만드는 Gateway 에만 적용, 예: nodeSelector·resources)
@@ -10,10 +10,18 @@ envoyDeployment: {}
 gatewayClass:
   name: telos
   controllerName: gateway.envoyproxy.io/gatewayclass-controller
+  # (선택) 클래스 단위 EnvoyProxy (N6 계약 D4). 값이 있으면 EnvoyProxy gatewayclass 를 namespace(Envoy Gateway 컨트롤러 네임스페이스, 필수)에 만들고
+  # GatewayClass parametersRef 로 연결한다. 차트 밖(프로비저너)에서 만든 Gateway 도 이 설정을 물려받는다
+  #   namespace       : Envoy Gateway 컨트롤러 네임스페이스. GatewayClass 의 EnvoyProxy 는 이 네임스페이스에서만 받는다
+  #   service         : loadBalancerIP, annotations, externalTrafficPolicy (gateways.<이름>.service 와 같은 모양)
+  #   envoyDeployment : (선택) Envoy 데이터 평면 Deployment 설정
+  envoyProxy: {}
 # gateways.<이름>: port, hostnames, allowedPurposes, tenantListeners
 #   service       (선택) Envoy Service 를 Gateway 별로 정한다. loadBalancerIP, annotations, externalTrafficPolicy
 #   proxyProtocol (선택) true 면 PROXY 프로토콜 헤더를 받는다 (LB 가 보낼 때만 켠다. 없으면 연결이 끊긴다).
 #                 {optional: true} 면 헤더 없는 연결(클러스터 안에서 LB IP 로 온 연결)도 받는다
+#   external      (선택) true 면 Gateway 와 그 인증서를 만들지 않는다 (Gateway 는 프로비저너가 만든다, 대상 클러스터 public).
+#                 proxyProtocol 같은 부속 정책만 이 이름의 Gateway 를 겨눠 만든다
 gateways: {}
 routes: []
 # ops Gateway 앞단 SSO (5-3c). 켜는 클러스터 values 에서만 채운다 (templates/sso.yaml)

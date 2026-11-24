@@ -1,0 +1,42 @@
+# alpha-kr1 public Gateway (nhncloud 프로필, 도메인 telos-srep.cloud, design.md §6.1.1, ADR 0024, N6 계약 D2·D4).
+# 사용자 앱 전용. Gateway public 과 테넌트 리스너(*.<tenant>.apps.telos-srep.cloud)는 프로비저너가 만든다.
+# 이 values 는 GatewayClass, 클래스 단위 EnvoyProxy(NHN LB 설정), PROXY 프로토콜 정책만 만든다
+domain: telos-srep.cloud
+# 발급자 없음. 테넌트 인증서는 mgmt-kr1 cert-manager 가 발급해 OpenBao 를 거쳐 ESO 가 동기화한다 (N6 계약 D2).
+# cert-manager 는 설치를 유지한다 (D5, 프로비저너 RBAC·certificate() 분기 정리를 미룬다)
+issuer:
+  type: none
+gatewayClass:
+  name: telos
+  controllerName: gateway.envoyproxy.io/gatewayclass-controller
+  # NKS CCM 이 이 Service 로 NHN LB 를 만든다 (ADR 0024). 프로비저너가 만든 Gateway 도 GatewayClass parametersRef 로 물려받는다 (D4).
+  # FIP 는 Terraform output gateway_fips["alpha-kr1-public"]. 리스너 프로토콜을 바꾸면 LB 가 다시 만들어진다. FIP 는 keep-floatingip 와 loadBalancerIP 로 유지한다
+  envoyProxy:
+    # Envoy Gateway 컨트롤러 네임스페이스 (GatewayClass parametersRef 제약)
+    namespace: telos-envoy-gateway
+    service:
+      loadBalancerIP: "133.186.228.145"
+      annotations:
+        loadbalancer.nhncloud/loadbalancer-name: telos-alpha-kr1-public
+        loadbalancer.nhncloud/loadbalancer-type: shared
+        loadbalancer.nhncloud/listener-protocol: TCP
+        loadbalancer.nhncloud/proxy-protocol: "true"
+        loadbalancer.nhncloud/keepalive-timeout: "300"
+        loadbalancer.openstack.org/keep-floatingip: "true"
+    # 노드 1대(2 vCPU, 4 GB)라 Envoy 요청량을 낮춘다 (Envoy Gateway 기본 요청 메모리 512Mi). 앱이 늘면 다시 본다
+    envoyDeployment:
+      container:
+        resources:
+          requests: { cpu: 50m, memory: 128Mi }
+          limits: { memory: 512Mi }
+gateways:
+  public:
+    external: true
+    # optional: NKS CCM 이 ipMode=VIP 라 클러스터 안에서 FIP 로 가는 연결은 kube-proxy 가 Envoy 로 바로 보내고 PROXY 헤더가 없다 (mgmt-kr1 과 같은 결정).
+    # 위험: 클러스터 안 Pod 가 가짜 PROXY 헤더로 출발지 IP 를 속일 수 있다. 출발지 IP 제한을 두면 이 경로를 고려한다 (ADR 0024)
+    proxyProtocol: { optional: true }
+    # 참고: 프로비저너가 만드는 테넌트 리스너 호스트 *.<tenant>.apps.telos-srep.cloud (external 이라 이 차트는 쓰지 않는다)
+    tenantListeners:
+      domain: apps.telos-srep.cloud
+      tenants: []
+routes: []

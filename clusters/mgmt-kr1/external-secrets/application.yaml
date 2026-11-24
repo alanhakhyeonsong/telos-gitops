@@ -1,5 +1,5 @@
 # External Secrets Operator (Management): 역할 secrets 의 배포 담당 (design.md §2.3, §3.13.7).
-# 스토어는 소비자 단위로 나눈다: mgmt 는 플랫폼 소비자(Jenkins, Argo CD)용 openbao-platform 하나
+# 스토어는 소비자 단위로 나눈다: 플랫폼 소비자(Jenkins, Argo CD)용 openbao-platform, 포털용 openbao-portal, 대상 클러스터 인증서 쓰기용 openbao-cert-push (N6 D2)
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:

@@ -3,8 +3,10 @@ Telos ClusterIssuer (design.md §6.1.1). 이름은 프로필과 무관하게 iss
 Gateway 인증서, 테넌트 리스너 인증서, 프로비저너 검증 정책이 이 이름을 가리킨다.
   type ca   : 프로필 CA (로컬). 부트스트랩이 telos-cert-manager/<caSecret> 을 만든다
   type acme : ACME(Let's Encrypt) + DNS-01 webhook 솔버 (nhncloud, ADR 0025)
+  type none : 만들지 않는다. 인증서를 다른 클러스터에서 받는 대상 클러스터 (nhncloud alpha-kr1, N6 계약 D2·D4)
 */}}
 {{- $issuer := .Values.issuer }}
+{{- if ne ($issuer.type | default "ca") "none" }}
 apiVersion: cert-manager.io/v1
 kind: ClusterIssuer
 metadata:
@@ -33,4 +35,5 @@ spec:
 {{- else }}
   ca:
     secretName: {{ $issuer.caSecret }}
+{{- end }}
 {{- end }}

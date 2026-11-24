@@ -1,7 +1,8 @@
 # 테넌트 배포 경계 (design.md §3.4, §3.5, ADR 0012). tenants/*.yaml 하나마다 Application tenant-<id> 를 만들고,
 # 그 Application 이 AppProject tenant-<id> 와 앱 ApplicationSet 을 만든다. gitopsRepo 가 없는 테넌트는 빈 Application 이다.
-# deploy.targetClusters 가 있으면 AppProject 목적지 클러스터를 바꾼다(없으면 차트 기본 [alpha]). Management(mgmt)는 플랫폼 테넌트만 (프로비저너가 검사, 5-5 D4)
-# nhncloud: tenants/*.yaml 의 targetClusters(mgmt, alpha)를 mgmt-kr1, alpha-kr1 로 바꾸는 방법은 N6 에서 정한다 (지금은 테넌트 앱이 동기화되지 않는다)
+# deploy.targetClusters 가 있으면 AppProject 목적지 클러스터를 바꾼다(없으면 alpha-kr1). Management(mgmt-kr1)는 플랫폼 테넌트만 (프로비저너가 검사, 5-5 D4)
+# tenants/*.yaml 의 targetClusters 에는 두 프로필 id 가 함께 있다. 차트가 knownClusters(mgmt-kr1, alpha-kr1)에 있는 것만 쓴다 (N6 계약 D1).
+# 대상 클러스터 테넌트 인증서는 이 Management 가 발급해 OpenBao 로 넣는다 (tenantTls, N6 계약 D2)
 apiVersion: argoproj.io/v1alpha1
 kind: ApplicationSet
 metadata:
@@ -36,9 +37,15 @@ spec:
             # 프로필별 값 (2026-11-25 결정: 공유 파일의 프로필 값은 clusters/<CLUSTER_ID>/ 에 둔다)
             chartRepo: harbor.telos-srep.cloud/telos-charts
             appsDomain: apps.telos-srep.cloud
+            knownClusters: [mgmt-kr1, alpha-kr1]
+            managementCluster: mgmt-kr1
             {{- if and (hasKey . "deploy") (hasKey .deploy "targetClusters") }}
             targetClusters: {{ .deploy.targetClusters | toJson }}
+            {{- else }}
+            targetClusters: [alpha-kr1]
             {{- end }}
+            tenantTls:
+              enabled: true
       destination:
         server: https://kubernetes.default.svc
         namespace: telos-argocd

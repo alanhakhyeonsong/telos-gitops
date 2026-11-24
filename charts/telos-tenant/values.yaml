@@ -1,7 +1,22 @@
 tenant: ""            # 테넌트 ID (tenants/<id>.yaml)
-gitopsRepo: ""        # 테넌트 GitOps 저장소. 비어 있으면 아무것도 만들지 않는다 (앱이 없는 테넌트)
+gitopsRepo: ""        # 테넌트 GitOps 저장소. 비어 있으면 AppProject·ApplicationSet 을 만들지 않는다 (앱이 없는 테넌트)
 # 표준 앱 차트 OCI 저장소 (역할 container-registry, ADR 0014)
 chartRepo: harbor.telos.internal/telos-charts
 appsDomain: apps.telos.internal
-# 앱이 배포될 수 있는 대상 클러스터 (Argo CD 클러스터 Secret 이름 = CLUSTER_ID)
+# 앱이 배포될 수 있는 대상 클러스터 (Argo CD 클러스터 Secret 이름 = CLUSTER_ID). tenants/<t>.yaml 의 deploy.targetClusters.
+# 두 프로필 id 가 함께 올 수 있고, knownClusters 에 있는 것만 쓴다 (N6 계약 D1)
 targetClusters: [alpha]
+# 이 프로필(이 Management 의 Argo CD)이 아는 클러스터. Management 와 대상 클러스터 (local: mgmt, alpha / nhncloud: mgmt-kr1, alpha-kr1)
+knownClusters: [mgmt, alpha]
+# 이 프로필의 Management 클러스터 id. 테넌트 인증서(tenantTls)는 Management 가 아닌 대상 클러스터에만 만든다
+managementCluster: mgmt
+# 대상 클러스터 테넌트 와일드카드 인증서 (N6 계약 D2, nhncloud mgmt-kr1 values 에서만 켠다).
+# 대상 클러스터마다 Certificate <target>-public-<tenant>-tls (dnsNames *.<tenant>.<appsDomain>) 를 Management 에서 발급하고
+# PushSecret 으로 OpenBao kv/clusters/<target>/tls/public-<tenant> 에 넣는다. 대상 클러스터 ExternalSecret 은 프로비저너가 만든다.
+# gitopsRepo 와 무관하게 만든다 (Gateway 리스너는 앱 저장소가 없는 테넌트에도 있다)
+tenantTls:
+  enabled: false
+  namespace: telos-cert-sync        # Ansible bootstrap_secrets 가 만든다
+  issuer: telos-ca                  # ClusterIssuer (ACME DNS-01)
+  secretStore: openbao-cert-push    # ClusterSecretStore (clusters/mgmt-kr1/external-secrets/manifests)
+  refreshInterval: 1h               # 갱신된 인증서를 OpenBao 로 다시 넣는 주기

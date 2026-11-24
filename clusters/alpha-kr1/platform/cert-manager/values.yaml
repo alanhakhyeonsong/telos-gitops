@@ -1,0 +1,17 @@
+# alpha-kr1 cert-manager. 발급자가 없다(테넌트 인증서는 mgmt-kr1 이 발급, N6 계약 D2). D5 로 설치만 유지한다. 노드가 하나라 nodeSelector 를 두지 않는다
+crds:
+  enabled: true
+global:
+  leaderElection:
+    namespace: telos-cert-manager
+resources:
+  requests: { cpu: 20m, memory: 64Mi }
+  limits: { memory: 256Mi }
+webhook:
+  resources:
+    requests: { cpu: 10m, memory: 32Mi }
+    limits: { memory: 128Mi }
+cainjector:
+  resources:
+    requests: { cpu: 10m, memory: 64Mi }
+    limits: { memory: 256Mi }

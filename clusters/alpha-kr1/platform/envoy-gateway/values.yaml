@@ -1,0 +1,8 @@
+# alpha-kr1 Envoy Gateway 컨트롤러. CRD 는 gateway-crds 릴리스가 소유한다
+deployment:
+  envoyGateway:
+    resources:
+      requests: { cpu: 50m, memory: 128Mi }
+      limits: { memory: 512Mi }
+crds:
+  enabled: false

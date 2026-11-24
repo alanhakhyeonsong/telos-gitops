@@ -1,0 +1,19 @@
+# Kyverno (alpha-kr1): 이미지 서명 검증 (design.md §3.8, 5-2). 부트스트랩(target_platform_addons)이 helm 으로 설치한다.
+# Harbor(harbor.telos-srep.cloud)는 공인 인증서라 시스템 CA 로 검증한다 (로컬은 프로필 CA 를 설치 시 global.caCertificates.data 로 넘긴다)
+admissionController:
+  replicas: 1
+  container:
+    resources:
+      requests: { cpu: 100m, memory: 192Mi }
+      limits: { memory: 512Mi }
+# 메모리 절약. 생성·정리 정책을 쓰지 않는다
+backgroundController:
+  enabled: false
+cleanupController:
+  enabled: false
+# Audit 결과(PolicyReport)를 보려면 필요하다
+reportsController:
+  enabled: true
+  resources:
+    requests: { cpu: 50m, memory: 64Mi }
+    limits: { memory: 256Mi }

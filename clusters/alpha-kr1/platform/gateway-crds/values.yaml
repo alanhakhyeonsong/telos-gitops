@@ -1,0 +1,7 @@
+# Gateway API(standard) + Envoy Gateway CRD (mgmt 의 gateway-crds Application 과 같은 값)
+crds:
+  gatewayAPI:
+    enabled: true
+    channel: standard
+  envoyGateway:
+    enabled: true

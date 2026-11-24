@@ -13,7 +13,7 @@ spec:
     - {{ .Values.gitopsRepo }}
     - {{ .Values.chartRepo }}
   destinations:
-    {{- range .Values.targetClusters }}
+    {{- range (include "telos-tenant.targetClusters" . | fromJsonArray) }}
     - name: {{ . }}
       namespace: app-{{ $.Values.tenant }}-*
     {{- end }}

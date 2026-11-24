@@ -1,0 +1,58 @@
+{{- /*
+대상 클러스터 테넌트 와일드카드 인증서 (N6 계약 D2). Management 의 cert-manager 가 발급하고 PushSecret 이 OpenBao 에 넣는다.
+DNS-01 자격 증명(DNS Plus appkey)을 Management 에만 두기 위해서다 (ADR 0025). 대상 클러스터가 Management 인 테넌트는 만들지 않는다
+*/}}
+{{- if .Values.tenantTls.enabled }}
+{{- $tls := .Values.tenantTls }}
+{{- range $target := (include "telos-tenant.targetClusters" . | fromJsonArray) }}
+{{- if ne $target $.Values.managementCluster }}
+{{- $name := printf "%s-public-%s-tls" $target $.Values.tenant }}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: {{ $name }}
+  namespace: {{ $tls.namespace }}
+  labels:
+    telos.io/tenant: {{ $.Values.tenant }}
+    telos.io/cluster-id: {{ $target }}
+spec:
+  secretName: {{ $name }}
+  issuerRef:
+    kind: ClusterIssuer
+    name: {{ $tls.issuer }}
+  dnsNames:
+    - {{ printf "*.%s.%s" $.Values.tenant $.Values.appsDomain | quote }}
+---
+# 대상 클러스터 ExternalSecret public-<tenant>-tls (프로비저너) 가 이 키를 읽는다. 속성 이름은 Secret 키와 같다
+apiVersion: external-secrets.io/v1alpha1
+kind: PushSecret
+metadata:
+  name: {{ $name }}
+  namespace: {{ $tls.namespace }}
+  labels:
+    telos.io/tenant: {{ $.Values.tenant }}
+    telos.io/cluster-id: {{ $target }}
+  annotations:
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+spec:
+  refreshInterval: {{ $tls.refreshInterval }}
+  # 테넌트를 지워도 OpenBao 값은 남긴다 (기본값 None). 지우려면 OpenBao 에서 직접 지운다
+  deletionPolicy: None
+  secretStoreRefs:
+    - kind: ClusterSecretStore
+      name: {{ $tls.secretStore }}
+  selector:
+    secret:
+      name: {{ $name }}
+  data:
+    {{- range $key := list "tls.crt" "tls.key" }}
+    - match:
+        secretKey: {{ $key }}
+        remoteRef:
+          remoteKey: {{ printf "clusters/%s/tls/public-%s" $target $.Values.tenant }}
+          property: {{ $key }}
+    {{- end }}
+{{- end }}
+{{- end }}
+{{- end }}

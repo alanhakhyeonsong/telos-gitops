@@ -10,6 +10,7 @@ build:
     limitsMemory: 10Gi
 # 플랫폼 테넌트 GitOps 저장소 (5-5 P7, D4): Telos 포털(portal-api, portal-web)을 사용자 앱과 같은 경로로 배포한다
 gitopsRepo: git@github.com:alanhakhyeonsong/telos-gitops-platform.git
-# 배포 대상은 Management 다(첫 항목이 CI 자동 배포 환경). mgmt 는 이 테넌트만 쓸 수 있다(프로비저너가 검사)
+# 배포 대상은 Management 다(이 프로필이 아는 첫 항목이 CI 자동 배포 환경). Management 는 이 테넌트만 쓸 수 있다(프로비저너가 검사).
+# 두 프로필 id 를 함께 적고, 소비자(프로비저너, telos-tenant ApplicationSet)는 자기 프로필이 아는 것만 남긴다 (N6 계약 D1: local mgmt, nhncloud mgmt-kr1)
 deploy:
-  targetClusters: [mgmt]
+  targetClusters: [mgmt, mgmt-kr1]
