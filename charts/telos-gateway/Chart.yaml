@@ -2,4 +2,4 @@ apiVersion: v2
 name: telos-gateway
 description: Telos Gateway (GatewayClass, public·ops Gateway, 인증서, 플랫폼 도구 HTTPRoute)
 type: application
-version: 0.3.0
+version: 0.3.1

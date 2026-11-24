@@ -4,8 +4,9 @@ issuer:
   name: telos-ca       # 이름은 프로필과 무관하게 같다 (Certificate·프로비저너 검증 정책이 가리킨다)
   type: acme
   acme:
-    # staging 으로 발급을 확인한 뒤 production(https://acme-v02.api.letsencrypt.org/directory)으로 바꾼다 (ADR 0025)
-    server: https://acme-staging-v02.api.letsencrypt.org/directory
+    # production. staging 으로 DNS-01 솔버 발급을 확인했다 (2026-11-25, public·ops 인증서 220초).
+    # staging 인증서는 시스템 CA 가 신뢰하지 않아 도구의 OIDC issuer 검증이 실패한다
+    server: https://acme-v02.api.letsencrypt.org/directory
     accountKeySecret: telos-acme-account
     dnsZones: [telos-srep.cloud]
     webhook:
@@ -27,7 +28,10 @@ gateways:
         loadbalancer.nhncloud/proxy-protocol: "true"
         loadbalancer.nhncloud/keepalive-timeout: "300"
         loadbalancer.openstack.org/keep-floatingip: "true"
-    proxyProtocol: true
+    # optional: NKS CCM 이 ipMode=VIP 라 클러스터 안에서 FIP 로 가는 연결은 kube-proxy 가 Envoy 로 바로 보내고 PROXY 헤더가 없다.
+    # 헤더를 필수로 두면 클러스터 안 도구(OpenBao, Argo CD 등)의 sso 접속이 끊긴다 (2026-11-25 실측, 사용자 결정).
+    # 위험: 클러스터 안 Pod 가 가짜 PROXY 헤더로 출발지 IP 를 속일 수 있다. 출발지 IP 제한을 두면 이 경로를 고려한다
+    proxyProtocol: { optional: true }
   ops:
     # LB 가 Gateway 마다 따로라 로컬(엣지 SNI 분기용 8443)과 달리 443 을 쓴다
     port: 443
@@ -44,7 +48,10 @@ gateways:
         loadbalancer.nhncloud/proxy-protocol: "true"
         loadbalancer.nhncloud/keepalive-timeout: "300"
         loadbalancer.openstack.org/keep-floatingip: "true"
-    proxyProtocol: true
+    # optional: NKS CCM 이 ipMode=VIP 라 클러스터 안에서 FIP 로 가는 연결은 kube-proxy 가 Envoy 로 바로 보내고 PROXY 헤더가 없다.
+    # 헤더를 필수로 두면 클러스터 안 도구(OpenBao, Argo CD 등)의 sso 접속이 끊긴다 (2026-11-25 실측, 사용자 결정).
+    # 위험: 클러스터 안 Pod 가 가짜 PROXY 헤더로 출발지 IP 를 속일 수 있다. 출발지 IP 제한을 두면 이 경로를 고려한다
+    proxyProtocol: { optional: true }
 # 플랫폼 도구 라우트 (ops). Harbor 는 Harbor 차트가 스스로 라우트를 만든다
 routes:
   - name: argocd

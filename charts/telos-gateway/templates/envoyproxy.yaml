@@ -1,7 +1,7 @@
 {{- /*
 Gateway 별 데이터 평면 설정 (ADR 0024). gateways.<이름>.service 가 있는 Gateway 만 만든다 (로컬은 없음).
   service      : Envoy Service. 클라우드 LB annotation, 고정 IP(loadBalancerIP), externalTrafficPolicy
-  proxyProtocol: LB 가 PROXY 프로토콜로 원래 클라이언트 IP 를 넘길 때 true (ClientTrafficPolicy)
+  proxyProtocol: LB 가 PROXY 프로토콜로 원래 클라이언트 IP 를 넘길 때 true (헤더 필수) 또는 {optional: true} (헤더 없는 연결도 받음)
 */}}
 {{- range $name, $gw := .Values.gateways }}
 {{- with $gw.service }}
@@ -44,6 +44,11 @@ spec:
     - group: gateway.networking.k8s.io
       kind: Gateway
       name: {{ $name }}
+  {{- if kindIs "map" $gw.proxyProtocol }}
+  proxyProtocol:
+    {{- toYaml $gw.proxyProtocol | nindent 4 }}
+  {{- else }}
   proxyProtocol: {}
+  {{- end }}
 {{- end }}
 {{- end }}
