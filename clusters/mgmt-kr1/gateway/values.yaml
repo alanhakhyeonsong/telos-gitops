@@ -113,7 +113,8 @@ sso:
   issuer: https://sso.telos-srep.cloud/realms/telos
   clientId: ops-gateway
   clientSecretName: ops-gateway-oidc
-  # 공인 인증서라 시스템 CA 로 검증한다 (caConfigMap 없음)
+  # Let's Encrypt 루트를 명시한다 (manifests/letsencrypt-roots.yaml). System 은 컨트롤러의 discovery 검증에 실패했다
+  caConfigMap: letsencrypt-roots
   allowedGroups: [telos-viewers, telos-operators]
   defaultDenyGateways: [ops]
   protect:
