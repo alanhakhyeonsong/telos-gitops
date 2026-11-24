@@ -36,6 +36,7 @@ controller:
   # 사용자 Pipeline 의 withEnv 로는 바뀌지 않는다. 비밀값이 아니다
   containerEnv:
     - { name: TELOS_OPENBAO_ADDR, value: "http://openbao.telos-openbao.svc:8200" }
+    - { name: TELOS_OPENBAO_JWT_MOUNT, value: "jwt-telos-mgmt-kr1" }   # 게시 자격 증명 로그인 (pipeline-library PublishCredentials)
     - { name: TELOS_REGISTRY_HOST, value: "harbor.telos-srep.cloud" }
   admin:
     createSecret: false                 # 부트스트랩(Ansible)이 만든 jenkins-admin Secret 을 쓴다
