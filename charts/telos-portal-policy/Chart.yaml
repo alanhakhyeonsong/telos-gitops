@@ -1,0 +1,5 @@
+apiVersion: v2
+name: telos-portal-policy
+description: 포털 인가 정책 원본(telos-gitops iam/)을 포털 네임스페이스 ConfigMap 으로 넣는다 (5-5 P7, design.md §3.13.4)
+type: application
+version: 0.1.0

@@ -1,0 +1,18 @@
+# Management 자기 클러스터(in-cluster)를 이름 mgmt 로 등록한다 (5-5 P7, D4). 테넌트 앱 ApplicationSet 은 destination.name 이 CLUSTER_ID 라
+# 플랫폼 테넌트 앱(포털)이 mgmt 로 배포되려면 이 이름이 있어야 한다. 플랫폼 Application 은 server 주소를 써서 영향이 없다.
+# 자격 증명이 없다: in-cluster 는 Argo CD 컨트롤러 자신의 ServiceAccount 로 접속한다 (비밀값을 담지 않는다)
+apiVersion: v1
+kind: Secret
+metadata:
+  name: cluster-mgmt
+  namespace: telos-argocd
+  labels:
+    argocd.argoproj.io/secret-type: cluster
+    telos.io/cluster-id: mgmt
+    telos.io/role: management
+    telos.io/managed-by: gitops
+type: Opaque
+stringData:
+  name: mgmt
+  server: https://kubernetes.default.svc
+  config: '{"tlsClientConfig":{"insecure":false}}'

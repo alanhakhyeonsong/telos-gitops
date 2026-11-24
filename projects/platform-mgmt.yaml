@@ -48,6 +48,11 @@ spec:
       namespace: telos-postgresql
     - server: https://kubernetes.default.svc
       namespace: telos-keycloak
+    # 포털 앱 네임스페이스 바탕과 정책 ConfigMap (clusters/mgmt/portal). 앱 자체는 tenant-platform 프로젝트가 배포한다 (5-5 P7)
+    - server: https://kubernetes.default.svc
+      namespace: app-platform-portal-api
+    - server: https://kubernetes.default.svc
+      namespace: app-platform-portal-web
   # 플랫폼 도구에 필요한 클러스터 범위 리소스만 연다
   clusterResourceWhitelist:
     - group: apiextensions.k8s.io

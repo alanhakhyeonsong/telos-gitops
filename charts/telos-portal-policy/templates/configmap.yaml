@@ -1,0 +1,15 @@
+{{- /*
+  policy/ 는 저장소 루트 iam/ 을 가리키는 심볼릭 링크다. 파일을 더해도 이 차트를 고치지 않는다.
+  ConfigMap 키는 평평해야 해서 하위 디렉토리 이름을 접두사로 붙인다(roles__viewer.yaml). 포털은 kind 로 나눠 읽는다
+*/}}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Values.name }}
+  labels:
+    telos.io/purpose: policy
+data:
+{{- range $path, $_ := .Files.Glob "policy/**.yaml" }}
+  {{ trimPrefix "policy/" $path | replace "/" "__" }}: |-
+{{ $.Files.Get $path | indent 4 }}
+{{- end }}

@@ -1,0 +1,33 @@
+# Telos 포털 실행 바탕 (5-5 P7, D4). 앱(portal-api, portal-web)은 플랫폼 테넌트 저장소 telos-gitops-platform 이 표준 앱 차트로 배포하고,
+# 여기서는 앱 차트 밖의 것만 둔다:
+#   - 앱 네임스페이스 app-platform-portal-{api,web} (라벨, 쿼터, NetworkPolicy, pull robot Secret). 사용자 테넌트는 프로비저너가 만들지만
+#     Management 는 프로비저너 권한을 넓히지 않으려고 GitOps 로 둔다
+#   - 인가 정책 ConfigMap telos-portal-policy (원본 iam/, 차트 telos-portal-policy)
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: portal
+  namespace: telos-argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "4"
+spec:
+  project: platform-mgmt
+  sources:
+    - repoURL: git@github.com:alanhakhyeonsong/telos-gitops.git
+      targetRevision: main
+      path: clusters/mgmt/portal/manifests
+    - repoURL: git@github.com:alanhakhyeonsong/telos-gitops.git
+      targetRevision: main
+      path: charts/telos-portal-policy
+      helm:
+        releaseName: portal-policy
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: app-platform-portal-api
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    retry:
+      limit: 10
+      backoff: { duration: 10s, factor: 2, maxDuration: 3m }

@@ -1,0 +1,138 @@
+# Management 포털 앱 네임스페이스 (5-5 P7). 사용자 앱 네임스페이스(프로비저너 AppNamespaceStep)와 같은 모양에 포털 차이만 더했다
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: app-platform-portal-api
+  labels:
+    telos.io/tenant: platform
+    # mgmt Gateway public 리스너가 받는 목적 (allowedPurposes: app, portal, identity)
+    telos.io/purpose: portal
+    telos.io/app: portal-api
+    pod-security.kubernetes.io/enforce: restricted
+---
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: app-quota
+  namespace: app-platform-portal-api
+spec:
+  hard:
+    pods: "6"
+    requests.cpu: "2"
+    requests.memory: 3Gi
+    limits.memory: 4Gi
+---
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: app-defaults
+  namespace: app-platform-portal-api
+spec:
+  limits:
+    - type: Container
+      default: { memory: 512Mi }
+      defaultRequest: { cpu: 100m, memory: 256Mi }
+---
+# 들어오는 길: 같은 네임스페이스, Gateway(envoy), 도구 이벤트 발신(Jenkins, Argo CD)
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-ingress
+  namespace: app-platform-portal-api
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]
+  ingress:
+    - from: [{ podSelector: {} }]
+    - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: telos-envoy-gateway } } }]
+    # 도구 이벤트 (POST /hooks/delivery/*, 출처별 토큰): Jenkins 빌드 이벤트, Argo CD notifications
+    - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: telos-jenkins } } }]
+    - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: telos-argocd } } }]
+---
+# 표준 앱 차트 imagePullSecretName (플랫폼 테넌트 레지스트리 pull robot, 스토어 openbao-portal)
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: telos-registry-pull
+  namespace: app-platform-portal-api
+  annotations:
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+spec:
+  refreshInterval: 1h
+  secretStoreRef: { kind: ClusterSecretStore, name: openbao-portal }
+  target:
+    name: telos-registry-pull
+    template:
+      type: kubernetes.io/dockerconfigjson
+      metadata:
+        labels: { telos.io/tenant: platform }
+  dataFrom:
+    - extract: { key: tenants/platform/container-registry/pull }
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: app-platform-portal-web
+  labels:
+    telos.io/tenant: platform
+    # mgmt Gateway public 리스너가 받는 목적 (allowedPurposes: app, portal, identity)
+    telos.io/purpose: portal
+    telos.io/app: portal-web
+    pod-security.kubernetes.io/enforce: restricted
+---
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: app-quota
+  namespace: app-platform-portal-web
+spec:
+  hard:
+    pods: "6"
+    requests.cpu: "2"
+    requests.memory: 3Gi
+    limits.memory: 2Gi
+---
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: app-defaults
+  namespace: app-platform-portal-web
+spec:
+  limits:
+    - type: Container
+      default: { memory: 512Mi }
+      defaultRequest: { cpu: 100m, memory: 256Mi }
+---
+# 들어오는 길: 같은 네임스페이스, Gateway(envoy)
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-ingress
+  namespace: app-platform-portal-web
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]
+  ingress:
+    - from: [{ podSelector: {} }]
+    - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: telos-envoy-gateway } } }]
+---
+# 표준 앱 차트 imagePullSecretName (플랫폼 테넌트 레지스트리 pull robot, 스토어 openbao-portal)
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: telos-registry-pull
+  namespace: app-platform-portal-web
+  annotations:
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+spec:
+  refreshInterval: 1h
+  secretStoreRef: { kind: ClusterSecretStore, name: openbao-portal }
+  target:
+    name: telos-registry-pull
+    template:
+      type: kubernetes.io/dockerconfigjson
+      metadata:
+        labels: { telos.io/tenant: platform }
+  dataFrom:
+    - extract: { key: tenants/platform/container-registry/pull }

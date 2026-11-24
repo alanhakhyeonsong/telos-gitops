@@ -1,0 +1,2 @@
+# ConfigMap 이름. portal-api 가 /config/policy 로 마운트한다 (포털은 30초마다 다시 읽는다)
+name: telos-portal-policy
