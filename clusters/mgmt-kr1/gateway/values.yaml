@@ -1,0 +1,119 @@
+# 클러스터 mgmt-kr1 (nhncloud 프로필, 도메인 telos-srep.cloud, ADR 0024·0025)
+domain: telos-srep.cloud
+issuer:
+  name: telos-ca       # 이름은 프로필과 무관하게 같다 (Certificate·프로비저너 검증 정책이 가리킨다)
+  type: acme
+  acme:
+    # staging 으로 발급을 확인한 뒤 production(https://acme-v02.api.letsencrypt.org/directory)으로 바꾼다 (ADR 0025)
+    server: https://acme-staging-v02.api.letsencrypt.org/directory
+    accountKeySecret: telos-acme-account
+    dnsZones: [telos-srep.cloud]
+    webhook:
+      groupName: acme.telos.io
+      solverName: nhncloud-dnsplus
+gateways:
+  public:
+    port: 443
+    hostnames: ["*.telos-srep.cloud", "telos-srep.cloud"]
+    allowedPurposes: [app, portal, identity]
+    # NKS CCM 이 이 Service 로 NHN LB 를 만든다 (ADR 0024). FIP 는 Terraform output gateway_fips["mgmt-kr1-public"]
+    # 리스너 프로토콜을 바꾸면 LB 가 다시 만들어진다. FIP 는 keep-floatingip 와 loadBalancerIP 로 유지한다
+    service:
+      loadBalancerIP: "133.186.222.148"
+      annotations:
+        loadbalancer.nhncloud/loadbalancer-name: telos-mgmt-kr1-public
+        loadbalancer.nhncloud/loadbalancer-type: shared
+        loadbalancer.nhncloud/listener-protocol: TCP
+        loadbalancer.nhncloud/proxy-protocol: "true"
+        loadbalancer.nhncloud/keepalive-timeout: "300"
+        loadbalancer.openstack.org/keep-floatingip: "true"
+    proxyProtocol: true
+  ops:
+    # LB 가 Gateway 마다 따로라 로컬(엣지 SNI 분기용 8443)과 달리 443 을 쓴다
+    port: 443
+    hostnames: ["*.ops.telos-srep.cloud", "harbor.telos-srep.cloud"]
+    allowedPurposes: [platform-tool]
+    # NKS CCM 이 이 Service 로 NHN LB 를 만든다 (ADR 0024). FIP 는 Terraform output gateway_fips["mgmt-kr1-ops"]
+    # 리스너 프로토콜을 바꾸면 LB 가 다시 만들어진다. FIP 는 keep-floatingip 와 loadBalancerIP 로 유지한다
+    service:
+      loadBalancerIP: "133.186.222.124"
+      annotations:
+        loadbalancer.nhncloud/loadbalancer-name: telos-mgmt-kr1-ops
+        loadbalancer.nhncloud/loadbalancer-type: shared
+        loadbalancer.nhncloud/listener-protocol: TCP
+        loadbalancer.nhncloud/proxy-protocol: "true"
+        loadbalancer.nhncloud/keepalive-timeout: "300"
+        loadbalancer.openstack.org/keep-floatingip: "true"
+    proxyProtocol: true
+# 플랫폼 도구 라우트 (ops). Harbor 는 Harbor 차트가 스스로 라우트를 만든다
+routes:
+  - name: argocd
+    gateway: ops
+    namespace: telos-argocd
+    hostname: argocd.ops.telos-srep.cloud
+    service: argocd-server
+    port: 80
+  - name: jenkins
+    gateway: ops
+    namespace: telos-jenkins
+    hostname: jenkins.ops.telos-srep.cloud
+    service: jenkins
+    port: 8080
+  # OpenBao API·UI. alpha ESO 가 이 경로로 들어온다 (design.md §6.1). ops SSO 앞단 인증 도입 시 /v1/ 은 예외 경로 (§6.1.1)
+  - name: openbao
+    gateway: ops
+    namespace: telos-openbao
+    hostname: openbao.ops.telos-srep.cloud
+    service: openbao
+    port: 8200
+  # Keycloak (public). issuer https://sso.telos-srep.cloud/realms/telos (ADR 0021). 브라우저와 클러스터 안 도구가 같은 이름을 쓴다
+  - name: keycloak
+    gateway: public
+    namespace: telos-keycloak
+    hostname: sso.telos-srep.cloud
+    service: keycloak-keycloakx-http
+    port: 80
+  # OpenBao API (/v1/). 앞단 SSO 예외: alpha ESO·CLI 가 OpenBao 토큰으로 직접 호출한다 (design.md §6.1.1). / 보다 긴 접두사라 우선한다
+  - name: openbao-api
+    gateway: ops
+    namespace: telos-openbao
+    hostname: openbao.ops.telos-srep.cloud
+    service: openbao
+    port: 8200
+    matches:
+      - { path: /v1/ }
+  # Harbor 레지스트리 API. 앞단 SSO 예외: docker·cosign·Argo CD OCI 가 robot 토큰으로 호출한다 (design.md §6.1.1).
+  # Harbor 차트 라우트(harbor-route)도 /v2/ 를 잡으므로, 메서드를 붙여 우선하게 하고 /service/token 은 더 긴 접두사로 우선한다
+  - name: harbor-registry
+    gateway: ops
+    namespace: telos-harbor
+    hostname: harbor.telos-srep.cloud
+    service: harbor-core
+    port: 80
+    matches:
+      - { path: /service/token }
+      - { path: /v2/, method: GET }
+      - { path: /v2/, method: HEAD }
+      - { path: /v2/, method: POST }
+      - { path: /v2/, method: PUT }
+      - { path: /v2/, method: PATCH }
+      - { path: /v2/, method: DELETE }
+
+# ops Gateway 앞단 SSO (5-3c, design.md §6.1.1). 브라우저 전용. 검증 스크립트·break-glass API 는 port-forward 로 클러스터 안 Service 에 붙는다
+sso:
+  enabled: true
+  issuerHost: sso.telos-srep.cloud
+  issuer: https://sso.telos-srep.cloud/realms/telos
+  clientId: ops-gateway
+  clientSecretName: ops-gateway-oidc
+  # 공인 인증서라 시스템 CA 로 검증한다 (caConfigMap 없음)
+  allowedGroups: [telos-viewers, telos-operators]
+  defaultDenyGateways: [ops]
+  protect:
+    - { namespace: telos-argocd, route: argocd, host: argocd.ops.telos-srep.cloud }
+    - { namespace: telos-jenkins, route: jenkins, host: jenkins.ops.telos-srep.cloud }
+    - { namespace: telos-openbao, route: openbao, host: openbao.ops.telos-srep.cloud }
+    - { namespace: telos-harbor, route: harbor-route, host: harbor.telos-srep.cloud }
+  allow:
+    - { namespace: telos-openbao, route: openbao-api }
+    - { namespace: telos-harbor, route: harbor-registry }

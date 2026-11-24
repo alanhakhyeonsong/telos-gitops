@@ -1,0 +1,49 @@
+{{- /*
+Gateway 별 데이터 평면 설정 (ADR 0024). gateways.<이름>.service 가 있는 Gateway 만 만든다 (로컬은 없음).
+  service      : Envoy Service. 클라우드 LB annotation, 고정 IP(loadBalancerIP), externalTrafficPolicy
+  proxyProtocol: LB 가 PROXY 프로토콜로 원래 클라이언트 IP 를 넘길 때 true (ClientTrafficPolicy)
+*/}}
+{{- range $name, $gw := .Values.gateways }}
+{{- with $gw.service }}
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: EnvoyProxy
+metadata:
+  name: {{ $name }}
+  namespace: {{ $.Release.Namespace }}
+spec:
+  provider:
+    type: Kubernetes
+    kubernetes:
+      envoyService:
+        type: LoadBalancer
+        {{- with .loadBalancerIP }}
+        loadBalancerIP: {{ . | quote }}
+        {{- end }}
+        externalTrafficPolicy: {{ .externalTrafficPolicy | default "Cluster" }}
+        {{- with .annotations }}
+        annotations:
+          {{- range $k, $v := . }}
+          {{ $k }}: {{ $v | toString | quote }}
+          {{- end }}
+        {{- end }}
+      {{- with $.Values.envoyDeployment }}
+      envoyDeployment:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+{{- end }}
+{{- if $gw.proxyProtocol }}
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: ClientTrafficPolicy
+metadata:
+  name: {{ $name }}-proxy-protocol
+  namespace: {{ $.Release.Namespace }}
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: {{ $name }}
+  proxyProtocol: {}
+{{- end }}
+{{- end }}

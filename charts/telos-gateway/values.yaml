@@ -1,10 +1,18 @@
 domain: ""
 issuer:
+  name: telos-ca       # ClusterIssuer 이름. 모든 Certificate 가 이 이름을 가리킨다
+  type: ca             # ca (프로필 CA) | acme (templates/issuer.yaml)
   caSecret: telos-ca
+  acme: {}
+# Envoy 데이터 평면 Deployment 설정 (EnvoyProxy 를 만드는 Gateway 에만 적용, 예: nodeSelector·resources)
+envoyDeployment: {}
 # 역할 ingress-gateway 의 구현체가 바뀌면 이 값만 바꾼다 (ADR 0009, 0010)
 gatewayClass:
   name: telos
   controllerName: gateway.envoyproxy.io/gatewayclass-controller
+# gateways.<이름>: port, hostnames, allowedPurposes, tenantListeners
+#   service       (선택) Envoy Service 를 Gateway 별로 정한다. loadBalancerIP, annotations, externalTrafficPolicy
+#   proxyProtocol (선택) true 면 PROXY 프로토콜 헤더를 받는다 (LB 가 보낼 때만 켠다. 없으면 연결이 끊긴다)
 gateways: {}
 routes: []
 # ops Gateway 앞단 SSO (5-3c). 켜는 클러스터 values 에서만 채운다 (templates/sso.yaml)

@@ -1,0 +1,21 @@
+# ESO (Management). ServiceAccount 이름은 OpenBao JWT 역할의 대상과 같아야 한다 (system:serviceaccount:telos-external-secrets:external-secrets)
+installCRDs: true
+serviceAccount:
+  name: external-secrets
+nodeSelector:
+  workload: platform
+resources:
+  requests: { cpu: 20m, memory: 64Mi }
+  limits: { memory: 192Mi }
+webhook:
+  nodeSelector:
+    workload: platform
+  resources:
+    requests: { cpu: 10m, memory: 32Mi }
+    limits: { memory: 96Mi }
+certController:
+  nodeSelector:
+    workload: platform
+  resources:
+    requests: { cpu: 10m, memory: 32Mi }
+    limits: { memory: 128Mi }

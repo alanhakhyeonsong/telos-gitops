@@ -18,7 +18,7 @@ spec:
   secretName: {{ $name }}-tls
   issuerRef:
     kind: ClusterIssuer
-    name: telos-ca
+    name: {{ $.Values.issuer.name | default "telos-ca" }}
   dnsNames:
     {{- toYaml $gw.hostnames | nindent 4 }}
 {{- end }}
@@ -36,7 +36,7 @@ spec:
   secretName: {{ $name }}-{{ $t }}-tls
   issuerRef:
     kind: ClusterIssuer
-    name: telos-ca
+    name: {{ $.Values.issuer.name | default "telos-ca" }}
   dnsNames:
     - {{ printf "*.%s.%s" $t $gw.tenantListeners.domain | quote }}
 {{- end }}
@@ -48,6 +48,13 @@ metadata:
   namespace: {{ $.Release.Namespace }}
 spec:
   gatewayClassName: {{ $.Values.gatewayClass.name }}
+  {{- if $gw.service }}
+  infrastructure:
+    parametersRef:
+      group: gateway.envoyproxy.io
+      kind: EnvoyProxy
+      name: {{ $name }}
+  {{- end }}
   listeners:
     {{- if $gw.hostnames }}
     - name: https

@@ -1,0 +1,42 @@
+# CloudNativePG 연산자: 플랫폼 PostgreSQL 공급 (ADR 0021). Cluster 와 Database 는 clusters/mgmt-kr1/postgresql 이 선언한다
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: cloudnative-pg
+  namespace: telos-argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  project: platform-mgmt
+  sources:
+    - repoURL: https://cloudnative-pg.github.io/charts
+      chart: cloudnative-pg
+      targetRevision: 0.29.2
+      helm:
+        releaseName: cloudnative-pg
+        valueFiles:
+          - $values/clusters/mgmt-kr1/cloudnative-pg/values.yaml
+    - repoURL: git@github.com:alanhakhyeonsong/telos-gitops.git
+      targetRevision: main
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: telos-cloudnative-pg
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    retry:
+      limit: 10
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true            # CRD 가 크다 (telos-gitops 규칙)
+    managedNamespaceMetadata:
+      labels:
+        telos.io/tenant: platform
+        telos.io/purpose: platform-tool
+        telos.io/capability: database

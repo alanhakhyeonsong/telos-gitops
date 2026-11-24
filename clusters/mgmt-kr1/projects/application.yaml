@@ -1,0 +1,27 @@
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: projects
+  namespace: telos-argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-2"
+spec:
+  project: platform-mgmt
+  source:
+    repoURL: git@github.com:alanhakhyeonsong/telos-gitops.git
+    targetRevision: main
+    path: projects
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: telos-argocd
+  syncPolicy:
+    automated:
+      prune: false          # AppProject 삭제는 사람이 확인한 뒤에만
+      selfHeal: true
+    # 의존 대상(CRD, 네임스페이스, Secret)이 아직 없을 때를 위해 재시도한다 (app-of-apps 는 wave 순서를 보장하지 않는다)
+    retry:
+      limit: 10
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m

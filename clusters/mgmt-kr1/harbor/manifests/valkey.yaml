@@ -1,0 +1,41 @@
+# Harbor 캐시 (Valkey). Harbor 2.16 은 Redis 대신 Valkey 를 쓴다. 캐시라 영속 볼륨을 두지 않는다
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: harbor-valkey
+  labels: { app.kubernetes.io/name: harbor-valkey, app.kubernetes.io/part-of: harbor }
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app.kubernetes.io/name: harbor-valkey }
+  template:
+    metadata:
+      labels: { app.kubernetes.io/name: harbor-valkey, app.kubernetes.io/part-of: harbor }
+    spec:
+      nodeSelector: { workload: platform }
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: valkey
+          image: valkey/valkey:8.1-alpine@sha256:2602ace2be6569bc2bbb06f873776516ab9089821525be34f4305c67eb9db02a
+          args: ["--save", "", "--appendonly", "no"]
+          ports: [{ containerPort: 6379, name: valkey }]
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: { drop: [ALL] }
+          resources:
+            requests: { cpu: 20m, memory: 64Mi }
+            limits: { memory: 256Mi }
+          readinessProbe:
+            tcpSocket: { port: valkey }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: harbor-valkey
+spec:
+  selector: { app.kubernetes.io/name: harbor-valkey }
+  ports: [{ port: 6379, targetPort: valkey, name: valkey }]

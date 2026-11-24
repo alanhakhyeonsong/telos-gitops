@@ -10,7 +10,7 @@ ops Gateway 앞단 SSO (design.md §6.1.1, 5-3c). Envoy Gateway SecurityPolicy:
 {{- $sso := . }}
 {{- $ns := $.Release.Namespace }}
 ---
-# issuer 는 클러스터 밖 이름이다. 엣지를 거쳐 public Gateway 로 들어가고, 프로필 CA 로 TLS 를 검증한다
+# issuer 는 클러스터 밖 이름이다. public Gateway 로 들어가고, 프로필 CA(caConfigMap) 또는 시스템 CA 로 TLS 를 검증한다
 apiVersion: gateway.envoyproxy.io/v1alpha1
 kind: Backend
 metadata:
@@ -32,8 +32,13 @@ spec:
       name: sso-issuer
   validation:
     hostname: {{ $sso.issuerHost | quote }}
+    {{- if $sso.caConfigMap }}
     caCertificateRefs:
       - { group: "", kind: ConfigMap, name: {{ $sso.caConfigMap | quote }} }
+    {{- else }}
+    # 공인 인증서 (nhncloud ACME): 시스템 CA 로 검증한다
+    wellKnownCACertificates: System
+    {{- end }}
 ---
 # 라우트 네임스페이스의 SecurityPolicy 가 이 네임스페이스의 issuer Backend 와 client secret 을 쓰도록 허용한다
 apiVersion: gateway.networking.k8s.io/v1beta1
