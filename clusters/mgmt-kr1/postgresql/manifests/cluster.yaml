@@ -30,9 +30,4 @@ spec:
         login: true
         passwordSecret:
           name: db-keycloak
-      # 포털 (5-5). 세션, 배포 기록, 감사 기록
-      - name: portal
-        ensure: present
-        login: true
-        passwordSecret:
-          name: db-portal
+      # 포털 계정은 포털을 켤 때 넣는다 (externalsecrets.yaml 주석)

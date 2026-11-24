@@ -12,18 +12,5 @@ spec:
   owner: keycloak
   ensure: present
   databaseReclaimPolicy: retain
----
-# 포털 (5-5, design.md §3.11.3). 스키마는 portal-api 의 Flyway 가 만든다
-apiVersion: postgresql.cnpg.io/v1
-kind: Database
-metadata:
-  name: portal
-  annotations:
-    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
-spec:
-  cluster:
-    name: telos-postgresql
-  name: portal
-  owner: portal
-  ensure: present
-  databaseReclaimPolicy: retain
+# 포털은 nhncloud 프로필에서 아직 켜지 않았다 (profiles/nhncloud/portal.yaml 없음, KV platform/portal/database 없음).
+# 켤 때 clusters/mgmt/postgresql/manifests 의 포털 계정·Database·ExternalSecret 을 다시 넣는다 (2026-11-25)
