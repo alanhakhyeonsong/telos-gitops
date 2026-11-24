@@ -2,6 +2,41 @@
 global:
   nodeSelector:
     workload: platform
+  # 프로필 CA (공개 인증서, $HOME/.telos/local/pki/ca.crt). 포털 이미지 서명 검증이 Harbor(harbor.<도메인>)에서 서명을 읽을 때 TLS 검증에 쓴다 (5-5 P7).
+  # alpha 는 Ansible(target_platform_addons)이 같은 값을 넣는다. CA 를 다시 만들면 이 값도 바꾼다
+  caCertificates:
+    data: |
+      -----BEGIN CERTIFICATE-----
+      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
+      WqSLsPSBqVIjZKqmTces8lYeXxXJSsaeXg==
+      -----END CERTIFICATE-----
 admissionController:
   replicas: 1
   container:
