@@ -1,0 +1,66 @@
+# Management 포털 이미지 서명 검증 (5-5 P7, 7e). 사용자 테넌트는 프로비저너가 대상 클러스터마다 telos-verify-<t> 를 만들지만
+# Management 에는 테넌트 오브젝트를 만들지 않으므로(플랫폼 도구 스토어·역할과 이름이 겹친다) 포털 네임스페이스용을 여기 둔다.
+# 공개키는 OpenBao Transit cosign-platform 의 공개키다(공개 정보, alpha 의 telos-verify-platform 과 같다). 키를 바꾸면 이 값도 바꾼다.
+# SBOM attestation 검증은 후속이다 (alpha 는 ClusterPolicy telos-sbom-<t>)
+apiVersion: policies.kyverno.io/v1
+kind: ImageValidatingPolicy
+metadata:
+  name: telos-verify-portal
+  labels:
+    telos.io/tenant: platform
+spec:
+  attestors:
+    - name: cosign
+      cosign:
+        ctlog:
+          insecureIgnoreTlog: true
+        key:
+          data: |
+            -----BEGIN PUBLIC KEY-----
+            MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE1c/7xv3CH+zpJmsq+cSNYiAgdZir
+            M4dQeN1vNVTrOqVY3x0JOrQXphn413rXkkScCtDaJvuO/JwTgvwFYXSUgg==
+            -----END PUBLIC KEY-----
+  credentials:
+    secrets:
+      - registry-pull-platform
+  failurePolicy: Fail
+  matchConstraints:
+    namespaceSelector:
+      matchLabels:
+        telos.io/tenant: platform
+        telos.io/purpose: portal
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        operations: [CREATE, UPDATE]
+        resources: [pods]
+  matchImageReferences:
+    - glob: harbor.telos.internal/platform/*
+  validationActions: [Deny]
+  validationConfigurations:
+    mutateDigest: false
+    required: true
+    verifyDigest: true
+  validations:
+    - expression: images.containers.map(image, verifyImageSignatures(image, [attestors.cosign])).all(e, e > 0)
+      message: 플랫폼 서명 키로 서명된 포털 이미지가 아니다 (OpenBao Transit cosign-platform)
+  webhookConfiguration:
+    timeoutSeconds: 15
+---
+# Kyverno 가 서명을 레지스트리에서 읽을 자격 증명 (플랫폼 테넌트 pull robot, 스토어 openbao-portal)
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: registry-pull-platform
+  namespace: telos-kyverno
+  annotations:
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+spec:
+  refreshInterval: 1h
+  secretStoreRef: { kind: ClusterSecretStore, name: openbao-portal }
+  target:
+    name: registry-pull-platform
+    template:
+      type: kubernetes.io/dockerconfigjson
+  dataFrom:
+    - extract: { key: tenants/platform/container-registry/pull }

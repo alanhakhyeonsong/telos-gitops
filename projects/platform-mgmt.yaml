@@ -82,5 +82,8 @@ spec:
     # 클러스터 정책 (design.md §3.7)
     - group: policies.kyverno.io
       kind: ValidatingPolicy
+    # 포털 이미지 서명 검증 (clusters/mgmt/portal, 5-5 P7)
+    - group: policies.kyverno.io
+      kind: ImageValidatingPolicy
   orphanedResources:
     warn: true
