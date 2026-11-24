@@ -8,3 +8,8 @@ build:
     requestsCpu: "4"
     requestsMemory: 6Gi
     limitsMemory: 10Gi
+# 플랫폼 테넌트 GitOps 저장소 (5-5 P7, D4): Telos 포털(portal-api, portal-web)을 사용자 앱과 같은 경로로 배포한다
+gitopsRepo: git@github.com:alanhakhyeonsong/telos-gitops-platform.git
+# 배포 대상은 Management 다(첫 항목이 CI 자동 배포 환경). mgmt 는 이 테넌트만 쓸 수 있다(프로비저너가 검사)
+deploy:
+  targetClusters: [mgmt]
