@@ -82,6 +82,12 @@ spec:
     scopes: ["openid", "profile", "email", "groups"]
     redirectURL: {{ printf "https://%s/oauth2/callback" .host | quote }}
     logoutPath: /oauth2/logout
+    # 화면 안 백그라운드 요청(fetch·XHR·WebSocket)은 로그인으로 보내지 않고 401 을 준다. 보내면 요청마다 로그인 쿠키(nonce·PKCE)가 새로 생겨
+    # 세션이 끝난 Argo CD 화면의 동시 API 호출 수십 개가 쿠키를 쌓고, 콜백 요청 헤더가 Envoy 한도(60KB)를 넘어
+    # ERR_HTTP2_PROTOCOL_ERROR 가 났다(http2.header_overflow, 2026-11-24). 로그인 이동은 최상위 이동(Sec-Fetch-Mode: navigate)만 한다
+    denyRedirect:
+      headers:
+        - { name: sec-fetch-mode, type: RegularExpression, value: "^(cors|same-origin|no-cors|websocket)$" }
     cookieNames:
       idToken: telos-ops-id
       accessToken: telos-ops-at
