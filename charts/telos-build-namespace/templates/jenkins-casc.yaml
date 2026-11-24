@@ -5,8 +5,10 @@ Jenkins 차트의 config-reload sidecar 가 라벨 jenkins-jenkins-config=true C
 - 앱 Job 조각(프로비저너, telos-<tenant>-10-app-<app>.yaml)이 이 파일(…-00-tenant.yaml) 뒤에 불러와지도록 이름을 정한다
 - JCasC 는 ${...} 를 변수로 바꾼다. Agent 인자는 ^${...} 로 그대로 둔다
 */ -}}
-{{- if and .Values.ciEngine.casc.enabled (not (has .Values.tenant .Values.ciEngine.casc.excludeTenants)) }}
+{{- if .Values.ciEngine.casc.enabled }}
 {{- $t := .Values.tenant }}
+{{- /* cloud 를 Jenkins 차트가 이미 정의한 테넌트(platform 의 build-platform)는 폴더 조각만 만든다 (5-5 P7: 포털 앱 Job platform/<app>) */}}
+{{- $cloud := not (has $t .Values.ciEngine.casc.excludeTenants) }}
 {{- $ns := include "build.namespace" . }}
 {{- $a := .Values.ciEngine.casc.agent }}
 apiVersion: v1
@@ -20,6 +22,7 @@ metadata:
     app.kubernetes.io/managed-by: telos
 data:
   telos-{{ $t }}-00-tenant.yaml: |
+    {{- if $cloud }}
     jenkins:
       clouds:
         - kubernetes:
@@ -71,6 +74,7 @@ data:
                   {{- $a.podYaml | nindent 18 }}
                 yamlMergeStrategy: merge
                 inheritYamlMergeStrategy: false
+    {{- end }}
     jobs:
       - script: |
           // 테넌트 폴더는 자기 cloud(build-{{ $t }})만 쓸 수 있다 (usageRestricted + 폴더 허용 목록)
