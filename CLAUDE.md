@@ -15,18 +15,27 @@ Argo CD 가 읽는 배포 정의 저장소다. 여기에 커밋하고 push 한 �
 telos-gitops/
 ├── bootstrap/root-mgmt.yaml   # 루트 Application. 부트스트랩(Ansible)이 한 번 적용
 ├── projects/                  # AppProject. Application 보다 먼저 (sync-wave -2)
-├── tenants/<tenant>.yaml      # 테넌트 원본. 파일 하나 = 테넌트 하나 (ADR 0008)
+├── tenants/<tenant>.yaml      # 테넌트 원본. 파일 하나 = 테넌트 하나 (ADR 0008). deploy.targetClusters 로 배포 대상(mgmt 는 platform 만)
+├── iam/                       # 포털 인가 정책 원본 (charts/telos-portal-policy 가 포털 ConfigMap 으로 넣는다)
 ├── charts/
 │   ├── telos-app/             # 표준 앱 차트 (모든 사용자 앱 공유, OCI 게시, ADR 0014)
-│   ├── telos-build-namespace/ # 테넌트 빌드 네임스페이스 (ApplicationSet 이 사용)
-│   └── telos-gateway/         # GatewayClass, Gateway, 인증서, 운영 도구 라우트
+│   ├── telos-build-namespace/ # 테넌트 빌드 네임스페이스와 Jenkins cloud·폴더 조각 (ApplicationSet 이 사용)
+│   ├── telos-gateway/         # GatewayClass, Gateway, 인증서, 운영 도구 라우트, ops 앞단 SSO
+│   ├── telos-tenant/          # AppProject tenant-<id>, 앱 ApplicationSet
+│   └── telos-portal-policy/   # iam/ → 포털 ConfigMap (policy 는 ../../iam 심볼릭 링크, Argo CD 가 받아들인다)
 └── clusters/
     ├── mgmt/<도구>/application.yaml   # 루트가 이 패턴만 모은다 (한 단계 깊이)
     │            values.yaml
+    ├── mgmt/portal/           # Telos 포털 실행 바탕 (5-5 P7): 앱 네임스페이스, 정책 ConfigMap, 서명 검증 telos-verify-portal
     └── <CLUSTER_ID>/platform/ # 대상 클러스터 애드온
 ```
 
-사용자 앱 values 는 테넌트 저장소 `telos-gitops-<tenant>/apps/<app>/` 에 있다 (ADR 0012). 이 저장소에 앱 디렉토리를 만들지 않는다.
+사용자 앱 values 는 테넌트 저장소 `telos-gitops-<tenant>/apps/<app>/` 에 있다 (ADR 0012). 이 저장소에 앱 디렉토리를 만들지 않는다. 포털도 같다(`telos-gitops-platform`).
+
+**Management 에 배포하는 플랫폼 테넌트 앱(포털) 주의** (5-5 P7)
+- 프로비저너는 Management 에 테넌트 오브젝트(ClusterSecretStore `openbao-<t>`, ESO 역할, 검증 정책, 리스너)와 앱 네임스페이스를 만들지 않는다. 플랫폼 도구의 `openbao-platform`·`eso-platform` 과 이름이 겹치기 때문이다. 포털 네임스페이스·스토어(`openbao-portal`)·서명 검증은 이 저장소(`clusters/mgmt/portal`, `clusters/mgmt/external-secrets`)에 둔다.
+- mgmt Kyverno 는 프로필 CA 를 values 로 갖는다(Harbor 서명 조회 TLS). 검증 정책을 더하면 서명된 이미지 대조군부터 dry-run 으로 확인한다(평가 오류도 `failurePolicy: Fail` 이면 거부다).
+- 프로필별 공개 값(프로필 CA 인증서, cosign 공개키)이 values 에 들어 있다. CA·서명 키를 다시 만들면 같이 바꾼다.
 
 ## 3. 규칙
 
