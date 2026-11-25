@@ -1,0 +1,99 @@
+# grafana-community/grafana 14.4.1 (Grafana 13.3.1). 역할 observability 의 대시보드, 운영자용 (ADR 0029, design.md §6.5)
+# grafana/grafana 차트는 deprecated 라 grafana-community 저장소를 쓴다. 접속은 grafana.ops.telos-srep.cloud
+# (ops 앞단 SSO + Grafana 자체 Keycloak OIDC). 개발자 팀 폴더(developer-viewer)는 이번 범위 밖
+replicas: 1
+nodeSelector: { workload: platform }
+resources:
+  requests: { cpu: 50m, memory: 128Mi }
+  limits: { memory: 512Mi }
+
+# 상태를 두지 않는다 (sqlite emptyDir). 데이터소스·대시보드는 아래 provisioning 과 sidecar 가 매번 만든다.
+# 사용자·역할은 Keycloak 로그인 때 groups 로 다시 매핑된다
+persistence:
+  enabled: false
+
+# break-glass 관리자. 값은 Ansible(secrets_handoff)이 KV platform/observability/admin 에 넣고 ExternalSecret grafana-admin 이 받는다
+admin:
+  existingSecret: grafana-admin
+  userKey: username
+  passwordKey: password
+
+# OIDC client secret (KV platform/observability/oidc, ExternalSecret grafana-oidc)
+envValueFrom:
+  GF_AUTH_GENERIC_OAUTH_CLIENT_SECRET:
+    secretKeyRef: { name: grafana-oidc, key: clientSecret }
+
+grafana.ini:
+  server:
+    domain: grafana.ops.telos-srep.cloud
+    root_url: https://grafana.ops.telos-srep.cloud
+  analytics:
+    reporting_enabled: false
+    check_for_updates: false
+    check_for_plugin_updates: false
+  auth:
+    # 평시 로그인은 Keycloak 하나. break-glass 때 Git 변경으로 켠다
+    disable_login_form: true
+    oauth_auto_login: true
+    signout_redirect_url: https://sso.telos-srep.cloud/realms/telos/protocol/openid-connect/logout?client_id=grafana&post_logout_redirect_uri=https%3A%2F%2Fgrafana.ops.telos-srep.cloud%2Flogin
+  auth.basic:
+    enabled: false
+  auth.anonymous:
+    enabled: false
+  users:
+    allow_sign_up: false
+  auth.generic_oauth:
+    enabled: true
+    name: Keycloak
+    allow_sign_up: true
+    client_id: grafana
+    scopes: openid profile email groups
+    use_pkce: true
+    auth_url: https://sso.telos-srep.cloud/realms/telos/protocol/openid-connect/auth
+    token_url: https://sso.telos-srep.cloud/realms/telos/protocol/openid-connect/token
+    api_url: https://sso.telos-srep.cloud/realms/telos/protocol/openid-connect/userinfo
+    email_attribute_path: email
+    login_attribute_path: preferred_username
+    name_attribute_path: name
+    groups_attribute_path: groups
+    # 운영자 그룹 매핑 (reviews/tool-access-model.md §4.1, Argo CD 와 같은 그룹). 매핑 없는 사용자는 로그인 거부
+    role_attribute_path: "contains(groups[*], 'telos-operators') && 'Admin' || contains(groups[*], 'telos-viewers') && 'Viewer' || ''"
+    role_attribute_strict: true
+    allow_assign_grafana_admin: false
+    skip_org_role_sync: false
+
+datasources:
+  datasources.yaml:
+    apiVersion: 1
+    datasources:
+      - name: Prometheus
+        uid: prometheus
+        type: prometheus
+        url: http://prometheus-kube-prometheus-prometheus.telos-observability.svc:9090
+        access: proxy
+        isDefault: true
+        jsonData: { timeInterval: 30s }
+      - name: Loki
+        uid: loki
+        type: loki
+        url: http://loki.telos-observability.svc:3100
+        access: proxy
+
+# 대시보드 ConfigMap (kube-prometheus-stack, Loki 차트가 만든다. 라벨 grafana_dashboard) 을 이 네임스페이스에서 읽는다
+sidecar:
+  dashboards:
+    enabled: true
+    label: grafana_dashboard
+    searchNamespace: telos-observability
+    folderAnnotation: grafana_folder
+    provider:
+      foldersFromFilesStructure: true
+  resources:
+    requests: { cpu: 10m, memory: 64Mi }
+    limits: { memory: 128Mi }
+
+serviceMonitor:
+  enabled: true
+
+testFramework:
+  enabled: false

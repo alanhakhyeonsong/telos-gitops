@@ -66,6 +66,13 @@ routes:
     hostname: jenkins.ops.telos-srep.cloud
     service: jenkins
     port: 8080
+  # Grafana (ADR 0029). ops 앞단 SSO 뒤, Grafana 자체 Keycloak OIDC 로 역할을 매핑한다
+  - name: grafana
+    gateway: ops
+    namespace: telos-observability
+    hostname: grafana.ops.telos-srep.cloud
+    service: grafana
+    port: 80
   # OpenBao API·UI. alpha ESO 가 이 경로로 들어온다 (design.md §6.1). ops SSO 앞단 인증 도입 시 /v1/ 은 예외 경로 (§6.1.1)
   - name: openbao
     gateway: ops
@@ -122,6 +129,7 @@ sso:
     - { namespace: telos-jenkins, route: jenkins, host: jenkins.ops.telos-srep.cloud }
     - { namespace: telos-openbao, route: openbao, host: openbao.ops.telos-srep.cloud }
     - { namespace: telos-harbor, route: harbor-route, host: harbor.telos-srep.cloud }
+    - { namespace: telos-observability, route: grafana, host: grafana.ops.telos-srep.cloud }
   allow:
     - { namespace: telos-openbao, route: openbao-api }
     - { namespace: telos-harbor, route: harbor-registry }
