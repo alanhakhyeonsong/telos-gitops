@@ -20,9 +20,6 @@ spec:
     - repoURL: git@github.com:alanhakhyeonsong/telos-gitops.git
       targetRevision: main
       ref: values
-    - repoURL: git@github.com:alanhakhyeonsong/telos-gitops.git
-      targetRevision: main
-      path: clusters/mgmt-kr1/prometheus/manifests
   destination:
     server: https://kubernetes.default.svc
     namespace: telos-observability
