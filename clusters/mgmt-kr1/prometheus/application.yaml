@@ -1,0 +1,43 @@
+# Prometheus (kube-prometheus-stack): 역할 observability 의 메트릭 저장, provider lgtm (ADR 0029, design.md §6.5).
+# Management 와 대상 클러스터(Alloy remote write) 지표를 한곳에 모은다. 수집 경로는 clusters/mgmt-kr1/gateway 의 ingest 라우트
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: prometheus
+  namespace: telos-argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"
+spec:
+  project: platform-mgmt
+  sources:
+    - repoURL: https://prometheus-community.github.io/helm-charts
+      chart: kube-prometheus-stack
+      targetRevision: 93.1.1
+      helm:
+        releaseName: prometheus
+        valueFiles:
+          - $values/clusters/mgmt-kr1/prometheus/values.yaml
+    - repoURL: git@github.com:alanhakhyeonsong/telos-gitops.git
+      targetRevision: main
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: telos-observability
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    # 의존 대상(CRD, 네임스페이스, Secret)이 아직 없을 때를 위해 재시도한다 (app-of-apps 는 wave 순서를 보장하지 않는다)
+    retry:
+      limit: 10
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true    # 대시보드·규칙 ConfigMap 이 커서 client-side apply 주석 상한을 넘는다
+    managedNamespaceMetadata:
+      labels:
+        telos.io/tenant: platform
+        telos.io/purpose: platform-tool

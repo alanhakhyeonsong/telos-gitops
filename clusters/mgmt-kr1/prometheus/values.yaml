@@ -1,0 +1,88 @@
+# kube-prometheus-stack 93.1.1 (operator v0.95.1). 역할 observability 의 메트릭 저장 (ADR 0029, design.md §6.5)
+# CRD 는 clusters/mgmt-kr1/prometheus-crds(P1)가 소유한다. 대시보드는 별도 Grafana 앱(clusters/mgmt-kr1/grafana)
+crds:
+  enabled: false
+grafana:
+  enabled: false
+  # 대시보드 ConfigMap 은 만든다. Grafana 앱이 sidecar 로 telos-observability 의 grafana_dashboard 라벨을 읽는다
+  forceDeployDashboards: true
+  forceDeployDatasources: false
+
+# 알림 채널이 [미결정]이라 Alertmanager 는 끈다 (ADR 0029 제외 항목). 규칙은 Prometheus 화면에서 본다
+alertmanager:
+  enabled: false
+
+# NKS 제어면(etcd, scheduler, controller-manager)은 관리형이라 scrape 할 수 없다. kube-proxy Pod 도 없다 (2026-11-25 실측)
+kubeEtcd: { enabled: false }
+kubeScheduler: { enabled: false }
+kubeControllerManager: { enabled: false }
+kubeProxy: { enabled: false }
+defaultRules:
+  rules:
+    alertmanager: false
+    etcd: false
+    kubeControllerManager: false
+    kubeProxy: false
+    kubeSchedulerAlerting: false
+    kubeSchedulerRecording: false
+    windows: false
+
+prometheusOperator:
+  nodeSelector: { workload: platform }
+  resources:
+    requests: { cpu: 50m, memory: 64Mi }
+    limits: { memory: 256Mi }
+  # PrometheusRule 문법 검사 webhook 은 끈다. 인증서 Job 이 caBundle 을 나중에 고쳐 써서 Argo CD selfHeal 과 다툰다.
+  # 규칙은 이 저장소 PR 과 Prometheus 화면(Rules)에서 확인한다
+  admissionWebhooks:
+    enabled: false
+  tls:
+    enabled: false
+
+kube-state-metrics:
+  nodeSelector: { workload: platform }
+  resources:
+    requests: { cpu: 20m, memory: 64Mi }
+    limits: { memory: 256Mi }
+
+# 노드 지표는 빌드 전용 노드(taint dedicated=ci-build)도 모은다
+prometheus-node-exporter:
+  tolerations:
+    - { key: dedicated, operator: Exists, effect: NoSchedule }
+  resources:
+    requests: { cpu: 10m, memory: 32Mi }
+    limits: { memory: 64Mi }
+
+prometheus:
+  prometheusSpec:
+    nodeSelector: { workload: platform }
+    # 보관 30일 [확정] (design.md §6.5). 크기 상한은 PVC 의 약 80%. 실측 뒤 조정
+    retention: 30d
+    retentionSize: 16GB
+    storageSpec:
+      volumeClaimTemplate:
+        spec:
+          accessModes: [ReadWriteOnce]
+          resources:
+            requests: { storage: 20Gi }
+    # 대상 클러스터 Alloy 가 /api/v1/write 로 보낸다 (ingest.ops 수집 호스트, basicAuth). 보내는 쪽이 cluster 라벨을 붙인다
+    enableRemoteWriteReceiver: true
+    # 모든 지표에 cluster 라벨을 저장한다. externalLabels 는 원격 전송·경보에만 붙어 Grafana 조회에 안 보이므로
+    # 기본 scrape class 로 붙인다 (ServiceMonitor·PodMonitor 전부)
+    scrapeClasses:
+      - name: telos-cluster
+        default: true
+        relabelings:
+          - { action: replace, targetLabel: cluster, replacement: mgmt-kr1 }
+    externalLabels:
+      cluster: mgmt-kr1
+    # 이 차트가 만든 것만이 아니라 모든 네임스페이스의 ServiceMonitor·PodMonitor·PrometheusRule 을 읽는다
+    # (Argo CD·Jenkins·Harbor·Keycloak, 표준 앱 차트 PodMonitor)
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+    probeSelectorNilUsesHelmValues: false
+    scrapeConfigSelectorNilUsesHelmValues: false
+    resources:
+      requests: { cpu: 200m, memory: 1Gi }
+      limits: { memory: 2Gi }
