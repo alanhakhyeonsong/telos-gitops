@@ -17,8 +17,8 @@ spec:
         key:
           data: |
             -----BEGIN PUBLIC KEY-----
-            MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAE1c/7xv3CH+zpJmsq+cSNYiAgdZir
-            M4dQeN1vNVTrOqVY3x0JOrQXphn413rXkkScCtDaJvuO/JwTgvwFYXSUgg==
+            MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEdP7x3ISMfxJAxT6afjcUYkx/JyQy
+            bZ5JcNwTo82jOKxy67Xq14Uy9TkrOWP692z0UKKto1iJ6PGLE9v4Bt29oQ==
             -----END PUBLIC KEY-----
   credentials:
     secrets:
