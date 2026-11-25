@@ -15,7 +15,10 @@ issuer:
 gateways:
   public:
     port: 443
-    hostnames: ["*.telos-srep.cloud", "telos-srep.cloud"]
+    # apex(telos-srep.cloud)는 넣지 않는다. 와일드카드와 apex 는 같은 TXT 이름(_acme-challenge.telos-srep.cloud)을 써서
+    # cert-manager 가 두 챌린지를 차례로 풀며 레코드를 지웠다 다시 만들고, Let's Encrypt 2차 검증이 NXDOMAIN 을 봐 주문이 invalid 가 됐다
+    # (2026-11-26 재구축 2회차). apex 를 쓰는 레코드·라우트는 없다. 필요해지면 별도 Certificate 로 나눈다
+    hostnames: ["*.telos-srep.cloud"]
     allowedPurposes: [app, portal, identity]
     # NKS CCM 이 이 Service 로 NHN LB 를 만든다 (ADR 0024). FIP 는 Terraform output gateway_fips["mgmt-kr1-public"]
     # 리스너 프로토콜을 바꾸면 LB 가 다시 만들어진다. FIP 는 keep-floatingip 와 loadBalancerIP 로 유지한다
