@@ -1,0 +1,10 @@
+# 플랫폼 테넌트 platform (Telos 포털 portal-api, portal-web) 바인딩 (2026-11-25 결정).
+# 운영자가 포털 자신의 빌드·배포 기록을 포털에서 보고 빌드를 다시 돌릴 수 있게 운영자 그룹에 developer 를 준다.
+# 운영자 바인딩(platform.yaml, tenant 없음)과 이름을 나눈다
+apiVersion: iam.telos.io/v1
+kind: PolicyBinding
+metadata: { name: tenant-platform }
+tenant: platform
+bindings:
+  - role: developer
+    subjects: [{ kind: Group, name: telos-operators }]
