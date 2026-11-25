@@ -28,6 +28,15 @@ spec:
     automated:
       prune: true
       selfHeal: true
+    syncOptions:
+      - RespectIgnoreDifferences=true   # 동기화 때도 attestors 를 덮지 않는다
     retry:
       limit: 10
       backoff: { duration: 10s, factor: 2, maxDuration: 3m }
+  # 포털 검증 정책의 공개키는 프로비저너가 갖는다 (ADR 0027). 저장소 값은 자리표시다
+  ignoreDifferences:
+    - group: policies.kyverno.io
+      kind: ImageValidatingPolicy
+      name: telos-verify-portal
+      jsonPointers:
+        - /spec/attestors

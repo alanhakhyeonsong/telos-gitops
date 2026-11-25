@@ -1,6 +1,9 @@
 # Management 포털 이미지 서명 검증 (5-5 P7, 7e). 사용자 테넌트는 프로비저너가 대상 클러스터마다 telos-verify-<t> 를 만들지만
 # Management 에는 테넌트 오브젝트를 만들지 않으므로(플랫폼 도구 스토어·역할과 이름이 겹친다) 포털 네임스페이스용을 여기 둔다.
-# 공개키는 OpenBao Transit cosign-platform 의 공개키다(공개 정보, alpha 의 telos-verify-platform 과 같다). 키를 바꾸면 이 값도 바꾼다.
+# 공개키(spec.attestors)는 프로비저너가 플랫폼 테넌트 대조 때 OpenBao Transit cosign-platform 공개키로 맞춘다 (ADR 0027).
+# 여기 적은 키는 자리표시다. 맞는 개인키를 버린 P-256 공개키라 어떤 서명도 통과하지 못한다(맞추기 전에는 거부, fail-closed).
+# Argo CD 는 attestors 차이를 보지 않는다 (../application.yaml ignoreDifferences + RespectIgnoreDifferences).
+# 정책을 지웠다 다시 만들면 자리표시로 돌아가므로 make provision PROFILE=<프로필> DRY_RUN=false 를 다시 돌린다.
 # SBOM attestation 검증은 후속이다 (alpha 는 ClusterPolicy telos-sbom-<t>)
 apiVersion: policies.kyverno.io/v1
 kind: ImageValidatingPolicy
@@ -17,8 +20,8 @@ spec:
         key:
           data: |
             -----BEGIN PUBLIC KEY-----
-            MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEdP7x3ISMfxJAxT6afjcUYkx/JyQy
-            bZ5JcNwTo82jOKxy67Xq14Uy9TkrOWP692z0UKKto1iJ6PGLE9v4Bt29oQ==
+            MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAESL5eVDtJFGF9RU7rI86YRuDpps7A
+            nYeboo+0RajYIQ4NrcpDjEV/zOwbro2krx3ruaW6Fd9+XKe6n5FRP4S8fg==
             -----END PUBLIC KEY-----
   credentials:
     secrets:
