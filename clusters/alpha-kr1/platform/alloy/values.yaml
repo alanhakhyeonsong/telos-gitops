@@ -1,0 +1,236 @@
+# grafana/alloy 1.15.0 (Alloy v1.21.3). 역할 observability 의 수집기, alpha-kr1 (ADR 0029, design.md §6.5)
+# make configure (Ansible target_platform_addons) 가 helm 으로 설치한다. Argo CD 가 동기화하지 않는다 (README).
+# 메트릭: kubelet·cAdvisor·node-exporter·kube-state-metrics 를 scrape 해 mgmt-kr1 Prometheus 로 remote write.
+# 로그: clusters/mgmt-kr1/alloy 와 같은 파이프라인으로 Loki push. 둘 다 ingest.ops 수집 호스트, 클러스터 basicAuth.
+# 자격 증명은 ExternalSecret alloy-ingest (OpenBao kv/clusters/alpha-kr1/observability/ingest, 스토어 openbao-observability)
+alloy:
+  stabilityLevel: generally-available
+  mounts:
+    varlog: true
+    extra:
+      - { name: telos-ca-bundle, mountPath: /etc/telos-ca, readOnly: true }
+  extraEnv:
+    - name: NODE_NAME
+      valueFrom: { fieldRef: { fieldPath: spec.nodeName } }
+  envFrom:
+    - secretRef: { name: alloy-ingest }
+  # 노드 1대(4 GiB). 실측 뒤 조정 (docs/profiles/nhncloud.md)
+  resources:
+    requests: { cpu: 20m, memory: 128Mi }
+    limits: { memory: 320Mi }
+  configMap:
+    content: |
+      logging {
+        level  = "info"
+        format = "logfmt"
+      }
+
+      // ---------------------------------------------------------------- 메트릭
+      // 보내는 곳: mgmt-kr1 Prometheus remote write 수신. cluster 라벨을 붙인다 (mgmt 는 scrape class 로 같은 라벨)
+      prometheus.remote_write "ingest" {
+        external_labels = { cluster = "alpha-kr1" }
+        endpoint {
+          url = "https://ingest.ops.telos-srep.cloud/api/v1/write"
+          basic_auth {
+            username = sys.env("INGEST_USERNAME")
+            password = sys.env("INGEST_PASSWORD")
+          }
+          tls_config {
+            ca_file = "/etc/telos-ca/ca.crt"
+          }
+        }
+      }
+
+      // kubelet·cAdvisor (kube-prometheus-stack 과 같은 job·metrics_path 라벨)
+      discovery.kubernetes "nodes" {
+        role = "node"
+      }
+
+      discovery.relabel "kubelet" {
+        targets = discovery.kubernetes.nodes.targets
+        rule {
+          source_labels = ["__meta_kubernetes_node_name"]
+          target_label  = "node"
+        }
+        rule {
+          target_label = "metrics_path"
+          replacement  = "/metrics"
+        }
+      }
+
+      discovery.relabel "cadvisor" {
+        targets = discovery.kubernetes.nodes.targets
+        rule {
+          source_labels = ["__meta_kubernetes_node_name"]
+          target_label  = "node"
+        }
+        rule {
+          target_label = "metrics_path"
+          replacement  = "/metrics/cadvisor"
+        }
+      }
+
+      prometheus.scrape "kubelet" {
+        job_name          = "kubelet"
+        targets           = discovery.relabel.kubelet.output
+        scheme            = "https"
+        bearer_token_file = "/var/run/secrets/kubernetes.io/serviceaccount/token"
+        scrape_interval   = "30s"
+        tls_config {
+          insecure_skip_verify = true
+        }
+        forward_to = [prometheus.remote_write.ingest.receiver]
+      }
+
+      prometheus.scrape "cadvisor" {
+        job_name          = "kubelet"
+        metrics_path      = "/metrics/cadvisor"
+        targets           = discovery.relabel.cadvisor.output
+        scheme            = "https"
+        bearer_token_file = "/var/run/secrets/kubernetes.io/serviceaccount/token"
+        scrape_interval   = "30s"
+        tls_config {
+          insecure_skip_verify = true
+        }
+        forward_to = [prometheus.remote_write.ingest.receiver]
+      }
+
+      // node-exporter·kube-state-metrics (같은 네임스페이스 Service, 이 노드 것만 의미가 있지만 노드가 1대다)
+      discovery.kubernetes "observability" {
+        role = "endpoints"
+        namespaces {
+          names = ["telos-observability"]
+        }
+      }
+
+      discovery.relabel "exporters" {
+        targets = discovery.kubernetes.observability.targets
+        rule {
+          source_labels = ["__meta_kubernetes_service_name", "__meta_kubernetes_endpoint_port_name"]
+          separator     = ";"
+          regex         = "(node-exporter-prometheus-node-exporter;metrics|kube-state-metrics;http)"
+          action        = "keep"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_service_name"]
+          regex         = "node-exporter-prometheus-node-exporter"
+          target_label  = "job"
+          replacement   = "node-exporter"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_service_name"]
+          regex         = "kube-state-metrics"
+          target_label  = "job"
+          replacement   = "kube-state-metrics"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_node_name"]
+          target_label  = "node"
+        }
+      }
+
+      prometheus.scrape "exporters" {
+        targets         = discovery.relabel.exporters.output
+        scrape_interval = "30s"
+        honor_labels    = true
+        forward_to      = [prometheus.remote_write.ingest.receiver]
+      }
+
+      // ---------------------------------------------------------------- 로그
+      // 이 노드의 Pod 만 (DaemonSet)
+      discovery.kubernetes "pods" {
+        role = "pod"
+        selectors {
+          role  = "pod"
+          field = "spec.nodeName=" + sys.env("NODE_NAME")
+        }
+      }
+
+      // 색인 라벨은 cluster·namespace·app·container 로 좁힌다. pod·node 는 structured metadata (카디널리티, design.md §6.5)
+      discovery.relabel "pods" {
+        targets = discovery.kubernetes.pods.targets
+        rule {
+          source_labels = ["__meta_kubernetes_namespace"]
+          target_label  = "namespace"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_label_app_kubernetes_io_name", "__meta_kubernetes_pod_label_app"]
+          separator     = ";"
+          regex         = "^;*([^;]+)(;.*)?$"
+          target_label  = "app"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_container_name"]
+          target_label  = "container"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_name"]
+          target_label  = "pod"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_node_name"]
+          target_label  = "node"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_uid", "__meta_kubernetes_pod_container_name"]
+          separator     = "/"
+          target_label  = "__path__"
+          replacement   = "/var/log/pods/*$1/*.log"
+        }
+      }
+
+      local.file_match "pods" {
+        path_targets = discovery.relabel.pods.output
+      }
+
+      loki.source.file "pods" {
+        targets    = local.file_match.pods.targets
+        forward_to = [loki.process.pods.receiver]
+      }
+
+      loki.process "pods" {
+        stage.cri {}
+        // 토큰·비밀번호 모양 값을 가린다 (design.md §6.8). 범위는 실측 뒤 넓힌다
+        stage.replace {
+          expression = "(?i)bearer\\s+([A-Za-z0-9\\-._~+/]+=*)"
+          replace    = "<REDACTED>"
+        }
+        stage.replace {
+          expression = "(?i)(?:password|passwd|secret|token|api[_-]?key)[\"']?\\s*[:=]\\s*[\"']?([^\\s\"',&]+)"
+          replace    = "<REDACTED>"
+        }
+        stage.structured_metadata {
+          regex = "^(pod|node)$"
+        }
+        stage.label_drop {
+          values = ["pod", "node", "filename"]
+        }
+        stage.static_labels {
+          values = { cluster = "alpha-kr1" }
+        }
+        forward_to = [loki.write.ingest.receiver]
+      }
+
+      loki.write "ingest" {
+        endpoint {
+          url = "https://ingest.ops.telos-srep.cloud/loki/api/v1/push"
+          basic_auth {
+            username = sys.env("INGEST_USERNAME")
+            password = sys.env("INGEST_PASSWORD")
+          }
+          tls_config {
+            ca_file = "/etc/telos-ca/ca.crt"
+          }
+        }
+      }
+
+controller:
+  type: daemonset
+  volumes:
+    extra:
+      - name: telos-ca-bundle
+        configMap: { name: telos-ca-bundle }
+
+# 대상 클러스터에는 Prometheus Operator CRD 가 없다
+serviceMonitor:
+  enabled: false

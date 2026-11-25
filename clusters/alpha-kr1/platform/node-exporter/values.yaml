@@ -1,0 +1,12 @@
+# prometheus-community/prometheus-node-exporter 5.0.0 (kube-prometheus-stack 93.1.1 의 하위 차트와 같은 버전). ADR 0029
+# Alloy 가 scrape 해 mgmt-kr1 Prometheus 로 보낸다 (job node-exporter)
+extraArgs:
+  - --collector.filesystem.mount-points-exclude=^/(dev|proc|sys|run/containerd/.+|var/lib/docker/.+|var/lib/kubelet/.+)($|/)
+  - --collector.filesystem.fs-types-exclude=^(autofs|binfmt_misc|bpf|cgroup2?|configfs|debugfs|devpts|devtmpfs|fusectl|hugetlbfs|iso9660|mqueue|nsfs|overlay|proc|procfs|pstore|rpc_pipefs|securityfs|selinuxfs|squashfs|sysfs|tracefs|erofs)$
+image:
+  distroless: true
+resources:
+  requests: { cpu: 10m, memory: 24Mi }
+  limits: { memory: 64Mi }
+prometheus:
+  monitor: { enabled: false }

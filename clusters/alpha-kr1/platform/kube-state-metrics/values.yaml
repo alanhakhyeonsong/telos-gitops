@@ -1,0 +1,7 @@
+# prometheus-community/kube-state-metrics 9.0.0 (kube-prometheus-stack 93.1.1 의 하위 차트와 같은 버전). ADR 0029
+# Alloy 가 scrape 해 mgmt-kr1 Prometheus 로 보낸다 (job kube-state-metrics, mgmt 대시보드와 같은 이름)
+resources:
+  requests: { cpu: 10m, memory: 32Mi }
+  limits: { memory: 128Mi }
+prometheus:
+  monitor: { enabled: false }
