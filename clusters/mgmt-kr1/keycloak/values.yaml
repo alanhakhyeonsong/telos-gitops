@@ -64,8 +64,10 @@ metrics:
   enabled: true
 health:
   enabled: true
+# 도구 메트릭 (ADR 0029). 관리 포트 /metrics
 serviceMonitor:
-  enabled: false
+  enabled: true
+  interval: 30s
 # 노출은 telos-gateway 차트 라우트(public, sso.<도메인>)가 한다
 ingress:
   enabled: false

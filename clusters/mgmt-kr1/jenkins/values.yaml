@@ -5,6 +5,10 @@ controller:
   jenkinsUrl: https://jenkins.ops.telos-srep.cloud/
   cloudName: build-platform
   numExecutors: 0                       # 내장 노드에서 빌드하지 않는다
+  # 도구 메트릭 (ADR 0029). prometheus 플러그인 /prometheus 를 ServiceMonitor 로 읽는다 (빌드 대기열·실행기)
+  prometheus:
+    enabled: true
+    scrapeInterval: 60s
   nodeSelector:
     workload: platform
   resources:

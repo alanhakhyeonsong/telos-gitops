@@ -6,22 +6,27 @@ dex:
   enabled: false            # SSO 는 5단계 Keycloak (ADR 0005)
 notifications:
   enabled: false            # 포털 연동 시 켠다 (§3.11.3)
-applicationSet:
-  replicas: 1
 redis:
   resources:
     requests: { cpu: 50m, memory: 64Mi }
     limits: { memory: 128Mi }
+# 도구 메트릭 (ADR 0029). Prometheus 가 ServiceMonitor 로 읽는다 (동기화 지연·실패, repo 요청)
+applicationSet:
+  replicas: 1
+  metrics: { enabled: true, serviceMonitor: { enabled: true } }
 controller:
+  metrics: { enabled: true, serviceMonitor: { enabled: true } }
   # 768Mi 에서 첫 동기화 중 OOMKilled 6회 (2026-11-25 mgmt-kr1 실측). 노드 8 GB 라 여유를 둔다
   resources:
     requests: { cpu: 250m, memory: 512Mi }
     limits: { memory: 1536Mi }
 repoServer:
+  metrics: { enabled: true, serviceMonitor: { enabled: true } }
   resources:
     requests: { cpu: 100m, memory: 128Mi }
     limits: { memory: 512Mi }
 server:
+  metrics: { enabled: true, serviceMonitor: { enabled: true } }
   resources:
     requests: { cpu: 50m, memory: 64Mi }
     limits: { memory: 256Mi }

@@ -28,10 +28,23 @@ persistence:
     registry: { size: 20Gi }
     jobservice: { jobLog: { size: 1Gi } }
     database: { size: 2Gi }
+# 취약점 스캐너 (ADR 0029). Alpha 는 표시만, 차단(prevent_vul)은 두지 않는다. 자동 스캔은 프로젝트 메타데이터 auto_scan
+# (플랫폼 프로젝트 Ansible, 테넌트 프로젝트 프로비저너). DB 는 GHCR 에서 받는다
 trivy:
-  enabled: false                # 스캔 검증 때만 켠다 (docs/profiles/local-k3d.md)
+  enabled: true
+  image: { tag: v2.16.0 }
+  nodeSelector: { workload: platform }
+  resources:
+    requests: { cpu: 100m, memory: 256Mi }
+    limits: { memory: 1Gi }
+# 도구 메트릭 (ADR 0029). Prometheus 가 ServiceMonitor 로 읽는다 (core·registry·jobservice·exporter)
 metrics:
-  enabled: false
+  enabled: true
+  serviceMonitor:
+    enabled: true
+exporter:
+  image: { tag: v2.16.0 }
+  nodeSelector: { workload: platform }
 redis:
   type: external
   external:
