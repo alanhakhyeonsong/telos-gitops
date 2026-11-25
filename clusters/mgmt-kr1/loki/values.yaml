@@ -1,6 +1,8 @@
 # grafana/loki 7.6.0 (Loki 3.6.18). 역할 observability 의 로그 저장, 단일 바이너리 + 블록 PVC (ADR 0029, design.md §6.5)
 # 객체 저장소 결정이 없어 파일시스템을 쓴다. 클러스터가 셋 이상이거나 장기 보관이 필요하면 객체 저장소로 다시 본다
 deploymentMode: SingleBinary
+# ServiceMonitor 가 cluster 라벨을 이 값으로 덮어쓴다(기본은 릴리스 이름 loki). 다른 지표와 같은 CLUSTER_ID 로 맞춘다
+clusterLabelOverride: mgmt-kr1
 
 loki:
   # 테넌트 하나(플랫폼 운영). 수집 인증은 ops Gateway basicAuth 가 맡는다 (ingest.ops 호스트)
