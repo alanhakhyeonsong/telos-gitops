@@ -17,6 +17,9 @@ kubeEtcd: { enabled: false }
 kubeScheduler: { enabled: false }
 kubeControllerManager: { enabled: false }
 kubeProxy: { enabled: false }
+# 차트의 CoreDNS 수집은 kube-system 에 Service 를 만든다. AppProject 가 kube-system 을 열지 않으므로
+# 관측 네임스페이스의 PodMonitor(아래 additionalPodMonitors)로 대신 읽는다. job 라벨은 차트 규칙·대시보드와 같은 coredns
+coreDns: { enabled: false }
 defaultRules:
   rules:
     alertmanager: false
@@ -54,6 +57,15 @@ prometheus-node-exporter:
     limits: { memory: 64Mi }
 
 prometheus:
+  # CoreDNS 수집 (위 coreDns 주석)
+  additionalPodMonitors:
+    - name: coredns
+      namespaceSelector: { matchNames: [kube-system] }
+      selector: { matchLabels: { k8s-app: kube-dns } }
+      podMetricsEndpoints:
+        - port: metrics
+          relabelings:
+            - { action: replace, targetLabel: job, replacement: coredns }
   prometheusSpec:
     nodeSelector: { workload: platform }
     # 보관 30일 [확정] (design.md §6.5). 크기 상한은 PVC 의 약 80%. 실측 뒤 조정
