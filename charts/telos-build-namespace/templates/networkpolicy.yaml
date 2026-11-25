@@ -82,4 +82,17 @@ spec:
             cidr: {{ .cidr }}
       ports:
         - { protocol: TCP, port: {{ .port }} }
+    {{- with .pods }}
+    # 주소가 같은 클러스터 LoadBalancer Service 의 외부 IP 면 kube-proxy 가 클러스터 안에서 Pod 로 DNAT 하고,
+    # NetworkPolicy 는 DNAT 뒤 목적지(Pod IP, targetPort)로 판정한다 (2026-11-25 nhncloud 실측)
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: {{ .namespace }}
+          podSelector:
+            matchLabels:
+              {{- toYaml .labels | nindent 14 }}
+      ports:
+        - { protocol: TCP, port: {{ .port }} }
+    {{- end }}
 {{- end }}

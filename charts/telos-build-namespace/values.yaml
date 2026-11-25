@@ -45,6 +45,8 @@ defaults:
 # 사설 대역에 있는 역할 서비스(레지스트리 등)로 가는 송신 허용. 클러스터별 값 (design.md §3.16.2)
 privateEgress: []
 #  - { name: container-registry, cidr: 172.30.255.250/32, port: 443 }
+#    pods 를 주면 같은 클러스터 안 Pod(DNAT 뒤 목적지)도 허용한다. 레지스트리가 같은 클러스터 Gateway LB 뒤에 있을 때 쓴다
+#    pods: { namespace: telos-envoy-gateway, labels: { gateway.envoyproxy.io/owning-gateway-name: ops }, port: 10443 }
 # 공인 인터넷만 허용할 때 제외할 사설·링크 로컬 대역
 privateCidrs:
   - 10.0.0.0/8

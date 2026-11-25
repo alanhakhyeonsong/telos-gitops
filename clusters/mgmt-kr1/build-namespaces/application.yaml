@@ -35,8 +35,17 @@ spec:
               requestsMemory: "{{ .build.quota.requestsMemory }}"
               limitsMemory: "{{ .build.quota.limitsMemory }}"
             # 레지스트리(harbor.telos-srep.cloud)는 ops Gateway LB 의 FIP 로 닿는다 (Terraform output gateway_fips["mgmt-kr1-ops"], ADR 0024)
+            # 같은 클러스터 Service 의 외부 IP 라 kube-proxy 가 ops Envoy Pod(targetPort 10443)로 DNAT 한다. 그 Pod 도 허용한다
             privateEgress:
-              - { name: container-registry, cidr: 133.186.222.124/32, port: 443 }
+              - name: container-registry
+                cidr: 133.186.222.124/32
+                port: 443
+                pods:
+                  namespace: telos-envoy-gateway
+                  labels:
+                    gateway.envoyproxy.io/owning-gateway-name: ops
+                    gateway.envoyproxy.io/owning-gateway-namespace: telos-gateway
+                  port: 10443
       destination:
         server: https://kubernetes.default.svc
         namespace: "telos-build-{{ .id }}"
