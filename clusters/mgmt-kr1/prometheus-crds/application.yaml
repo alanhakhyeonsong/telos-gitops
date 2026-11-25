@@ -1,0 +1,40 @@
+# Prometheus Operator CRD (ServiceMonitor, PodMonitor, PrometheusRule 등). 이 Application 하나만 이 CRD 들을 소유한다 (ADR 0029).
+# P1 에 두는 이유: Keycloak(P5)·Argo CD·Harbor·Jenkins(P6) 가 ServiceMonitor 를 만든다. kube-prometheus-stack(P8)은 CRD 를 끈다.
+# operator 버전(v0.95.1)을 kube-prometheus-stack 93.1.1 과 맞춘다. 두 차트는 같이 올린다
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: prometheus-crds
+  namespace: telos-argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "-1"
+spec:
+  project: platform-mgmt
+  source:
+    repoURL: https://prometheus-community.github.io/helm-charts
+    chart: prometheus-operator-crds
+    targetRevision: 33.0.1
+    helm:
+      releaseName: prometheus-crds
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: telos-observability
+  syncPolicy:
+    automated:
+      prune: false          # CRD 삭제는 모든 ServiceMonitor·PrometheusRule 을 지운다. 사람이 확인한 뒤에만
+      selfHeal: true
+    # 의존 대상(CRD, 네임스페이스, Secret)이 아직 없을 때를 위해 재시도한다 (app-of-apps 는 wave 순서를 보장하지 않는다)
+    retry:
+      limit: 10
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m
+    syncOptions:
+      - CreateNamespace=true
+      - ServerSideApply=true    # CRD 가 커서 client-side apply 의 last-applied 주석 상한을 넘는다
+    # 네임스페이스 라벨 (design.md §3.15.1). 관측 앱(P8)이 같은 네임스페이스를 쓴다
+    managedNamespaceMetadata:
+      labels:
+        telos.io/tenant: platform
+        telos.io/purpose: platform-tool

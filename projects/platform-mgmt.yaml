@@ -19,6 +19,10 @@ spec:
     - https://cloudnative-pg.github.io/charts
     - https://codecentric.github.io/helm-charts
     - docker.io/envoyproxy
+    # 관측 1차 (ADR 0029). Grafana 차트는 grafana-community 저장소 (grafana/grafana 차트 deprecated)
+    - https://prometheus-community.github.io/helm-charts
+    - https://grafana.github.io/helm-charts
+    - https://grafana-community.github.io/helm-charts
   # 네임스페이스 규칙: design.md §3.15.1 (ADR 0008)
   destinations:
     - server: https://kubernetes.default.svc
@@ -60,6 +64,9 @@ spec:
     # 네임스페이스 범위 kind 는 namespaceResourceWhitelist 가 없어 따로 열지 않는다
     - server: https://kubernetes.default.svc
       namespace: telos-cert-sync
+    # 관측 1차: Prometheus·Loki·Grafana·Alloy (ADR 0029, nhncloud 만)
+    - server: https://kubernetes.default.svc
+      namespace: telos-observability
   # 플랫폼 도구에 필요한 클러스터 범위 리소스만 연다
   clusterResourceWhitelist:
     - group: apiextensions.k8s.io
