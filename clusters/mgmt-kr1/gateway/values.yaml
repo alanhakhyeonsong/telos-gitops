@@ -73,6 +73,24 @@ routes:
     hostname: grafana.ops.telos-srep.cloud
     service: grafana
     port: 80
+  # 대상 클러스터 수집기(Alloy) 수집 호스트 (ADR 0029). 경로 두 개만 열고 그 밖은 라우트가 없어 404 다.
+  # 클러스터 안 mgmt Alloy 는 이 경로를 거치지 않고 Service 로 보낸다
+  - name: ingest-metrics
+    gateway: ops
+    namespace: telos-observability
+    hostname: ingest.ops.telos-srep.cloud
+    service: prometheus-kube-prometheus-prometheus
+    port: 9090
+    matches:
+      - { path: /api/v1/write, method: POST }
+  - name: ingest-logs
+    gateway: ops
+    namespace: telos-observability
+    hostname: ingest.ops.telos-srep.cloud
+    service: loki
+    port: 3100
+    matches:
+      - { path: /loki/api/v1/push, method: POST }
   # OpenBao API·UI. alpha ESO 가 이 경로로 들어온다 (design.md §6.1). ops SSO 앞단 인증 도입 시 /v1/ 은 예외 경로 (§6.1.1)
   - name: openbao
     gateway: ops
@@ -133,3 +151,6 @@ sso:
   allow:
     - { namespace: telos-openbao, route: openbao-api }
     - { namespace: telos-harbor, route: harbor-registry }
+    # 수집: ops SSO 예외, 클러스터별 basicAuth (Secret ingest-htpasswd 는 clusters/mgmt-kr1/prometheus/manifests 의 ExternalSecret)
+    - { namespace: telos-observability, route: ingest-metrics, basicAuth: { secretName: ingest-htpasswd } }
+    - { namespace: telos-observability, route: ingest-logs, basicAuth: { secretName: ingest-htpasswd } }

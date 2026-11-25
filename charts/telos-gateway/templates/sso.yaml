@@ -2,7 +2,8 @@
 ops Gateway 앞단 SSO (design.md §6.1.1, 5-3c). Envoy Gateway SecurityPolicy:
 - 기본: sso.defaultDenyGateways 의 Gateway 에 붙은 라우트는 모두 거부 (새 라우트가 실수로 열리지 않게)
 - protect: 라우트마다 Keycloak OIDC + ID 토큰(쿠키) groups 클레임으로 허용 그룹 판정
-- allow: 기계 호출 경로. Gateway 인증 없이 도구 자체 인증 (레지스트리 API, OpenBao API)
+- allow: 기계 호출 경로. Gateway 인증 없이 도구 자체 인증 (레지스트리 API, OpenBao API).
+  basicAuth.secretName 이 있으면 Gateway 가 basicAuth(htpasswd {SHA}, 키 .htpasswd)로 머신 인증한다 (수집 경로, ADR 0029)
 라우트를 겨눈 정책은 Gateway 를 겨눈 정책보다 우선한다.
 */}}
 {{- with .Values.sso }}
@@ -131,7 +132,12 @@ metadata:
 spec:
   targetRefs:
     - { group: gateway.networking.k8s.io, kind: HTTPRoute, name: {{ .route }} }
-  # Gateway 앞단 인증 없음. 도구 자체 인증을 쓴다 (Gateway 기본 거부를 이 라우트에서만 푼다)
+  {{- with .basicAuth }}
+  # 머신 인증: Secret(같은 네임스페이스)의 .htpasswd 사용자만 통과한다. 실패는 401
+  basicAuth:
+    users: { name: {{ .secretName }} }
+  {{- end }}
+  # 브라우저 SSO 없음 (Gateway 기본 거부를 이 라우트에서만 푼다). basicAuth 가 없으면 도구 자체 인증을 쓴다
   authorization:
     defaultAction: Allow
 {{- end }}
