@@ -8,9 +8,45 @@ grafana:
   forceDeployDashboards: true
   forceDeployDatasources: false
 
-# 알림 채널이 [미결정]이라 Alertmanager 는 끈다 (ADR 0029 제외 항목). 규칙은 Prometheus 화면에서 본다
+# 알림 (관측 2차, ADR 0030). 수신처는 포털 웹훅(D2)이고, 그 전에는 null receiver 로 알림을 들고만 있다.
+# 운영자는 Grafana Alertmanager 데이터소스로 본다. 묶음·억제는 클러스터를 넘지 않게 cluster 를 기준에 넣는다.
+# 알림 상태는 Prometheus 가 규칙으로 다시 계산하므로 저장소 없이(emptyDir) 둔다. 사일런스는 재시작 때 사라진다
 alertmanager:
-  enabled: false
+  enabled: true
+  config:
+    global:
+      resolve_timeout: 5m
+    inhibit_rules:
+      - source_matchers: ['severity = critical']
+        target_matchers: ['severity =~ warning|info']
+        equal: [cluster, namespace, alertname]
+      - source_matchers: ['severity = warning']
+        target_matchers: ['severity = info']
+        equal: [cluster, namespace, alertname]
+      - source_matchers: ['alertname = InfoInhibitor']
+        target_matchers: ['severity = info']
+        equal: [cluster, namespace]
+      - target_matchers: ['alertname = InfoInhibitor']
+    route:
+      group_by: [alertname, cluster, namespace]
+      group_wait: 30s
+      group_interval: 5m
+      repeat_interval: 12h
+      receiver: "null"
+      routes:
+        - receiver: "null"
+          matchers: ['alertname = "Watchdog"']
+    receivers:
+      - name: "null"
+    templates:
+      - /etc/alertmanager/config/*.tmpl
+  alertmanagerSpec:
+    replicas: 1
+    retention: 120h
+    nodeSelector: { workload: platform }
+    resources:
+      requests: { cpu: 10m, memory: 48Mi }
+      limits: { memory: 128Mi }
 
 # NKS 제어면(etcd, scheduler, controller-manager)은 관리형이라 scrape 할 수 없다. kube-proxy Pod 도 없다 (2026-11-25 실측)
 kubeEtcd: { enabled: false }
@@ -22,7 +58,6 @@ kubeProxy: { enabled: false }
 coreDns: { enabled: false }
 defaultRules:
   rules:
-    alertmanager: false
     etcd: false
     kubeControllerManager: false
     kubeProxy: false

@@ -87,6 +87,15 @@ datasources:
               datasourceUid: tempo
               url: "$${__value.raw}"
               urlDisplayLabel: 트레이스 보기
+      # 알림 목록 (관측 2차, ADR 0030). 수신처(포털 웹훅)가 생기기 전 운영자가 알림을 보는 곳
+      - name: Alertmanager
+        uid: alertmanager
+        type: alertmanager
+        url: http://prometheus-kube-prometheus-alertmanager.telos-observability.svc:9093
+        access: proxy
+        jsonData:
+          implementation: prometheus
+          handleGrafanaManagedAlerts: false
       # 트레이스 저장 (관측 2차, ADR 0030). 트레이스 → 로그는 같은 traceId 와 범위 라벨로 찾는다
       - name: Tempo
         uid: tempo
