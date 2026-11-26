@@ -88,6 +88,14 @@ alloy:
         stage.structured_metadata {
           regex = "^(pod|node)$"
         }
+        // JSON 로그(표준 앱 차트 LOG_FORMAT=json, Spring Boot logstash 형식)의 traceId 를 trace_id 로 올린다.
+        // OTLP 로그와 같은 이름이라 Grafana 로그 → 트레이스 연결이 하나다 (관측 2차, ADR 0030). JSON 이 아닌 줄은 건너뛴다
+        stage.json {
+          expressions = { trace_id = "traceId" }
+        }
+        stage.structured_metadata {
+          values = { trace_id = "" }
+        }
         stage.label_drop {
           values = ["pod", "node", "filename"]
         }
