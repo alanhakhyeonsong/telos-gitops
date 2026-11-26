@@ -78,6 +78,31 @@ datasources:
         type: loki
         url: http://loki.telos-observability.svc:3100
         access: proxy
+        # 로그 → 트레이스 (관측 2차, ADR 0030). OTLP 로그와 Alloy 가 JSON 로그에서 뽑은 값은 structured metadata trace_id 다
+        jsonData:
+          derivedFields:
+            - name: TraceID
+              matcherType: label
+              matcherRegex: trace_id
+              datasourceUid: tempo
+              url: "$${__value.raw}"
+              urlDisplayLabel: 트레이스 보기
+      # 트레이스 저장 (관측 2차, ADR 0030). 트레이스 → 로그는 같은 traceId 와 범위 라벨로 찾는다
+      - name: Tempo
+        uid: tempo
+        type: tempo
+        url: http://tempo.telos-observability.svc:3200
+        access: proxy
+        jsonData:
+          tracesToLogsV2:
+            datasourceUid: loki
+            spanStartTimeShift: -5m
+            spanEndTimeShift: 5m
+            filterByTraceID: true
+            customQuery: true
+            query: '{cluster="$${__span.tags["cluster"]}", namespace="$${__span.tags["namespace"]}"} | trace_id="$${__trace.traceId}"'
+          nodeGraph: { enabled: true }
+          search: { hide: false }
 
 # 대시보드 ConfigMap (kube-prometheus-stack, Loki 차트가 만든다. 라벨 grafana_dashboard) 을 이 네임스페이스에서 읽는다
 sidecar:

@@ -98,6 +98,15 @@ routes:
       - { path: /loki/api/v1/push, method: POST }
       # 앱 로그 OTLP (관측 2차, ADR 0030)
       - { path: /otlp/v1/logs, method: POST }
+  # 앱 트레이스 OTLP (관측 2차, ADR 0030). Tempo OTLP HTTP 수신
+  - name: ingest-traces
+    gateway: ops
+    namespace: telos-observability
+    hostname: ingest.ops.telos-srep.cloud
+    service: tempo
+    port: 4318
+    matches:
+      - { path: /v1/traces, method: POST }
   # OpenBao API·UI. alpha ESO 가 이 경로로 들어온다 (design.md §6.1). ops SSO 앞단 인증 도입 시 /v1/ 은 예외 경로 (§6.1.1)
   - name: openbao
     gateway: ops
@@ -161,3 +170,4 @@ sso:
     # 수집: ops SSO 예외, 클러스터별 basicAuth (Secret ingest-htpasswd 는 이 앱 manifests/externalsecret-ingest.yaml)
     - { namespace: telos-observability, route: ingest-metrics, basicAuth: { secretName: ingest-htpasswd } }
     - { namespace: telos-observability, route: ingest-logs, basicAuth: { secretName: ingest-htpasswd } }
+    - { namespace: telos-observability, route: ingest-traces, basicAuth: { secretName: ingest-htpasswd } }

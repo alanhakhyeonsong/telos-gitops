@@ -291,6 +291,7 @@ alloy:
         output {
           metrics = [otelcol.processor.transform.scrub.input]
           logs    = [otelcol.processor.transform.scrub.input]
+          traces  = [otelcol.processor.transform.scrub.input]
         }
       }
 
@@ -304,9 +305,14 @@ alloy:
           context    = "resource"
           statements = [`delete_matching_keys(attributes, "^(k8s\\..+|cluster|namespace|pod)$")`]
         }
+        trace_statements {
+          context    = "resource"
+          statements = [`delete_matching_keys(attributes, "^(k8s\\..+|cluster|namespace|pod)$")`]
+        }
         output {
           metrics = [otelcol.processor.k8sattributes.apps.input]
           logs    = [otelcol.processor.k8sattributes.apps.input]
+          traces  = [otelcol.processor.k8sattributes.apps.input]
         }
       }
 
@@ -326,6 +332,7 @@ alloy:
         output {
           metrics = [otelcol.processor.transform.scope.input]
           logs    = [otelcol.processor.transform.scope.input]
+          traces  = [otelcol.processor.transform.scope.input]
         }
       }
 
@@ -349,9 +356,19 @@ alloy:
             `set(attributes["pod"], attributes["k8s.pod.name"]) where attributes["k8s.pod.name"] != nil`,
           ]
         }
+        trace_statements {
+          context    = "resource"
+          statements = [
+            `set(attributes["cluster"], "alpha-kr1")`,
+            `set(attributes["k8s.cluster.name"], "alpha-kr1")`,
+            `set(attributes["namespace"], attributes["k8s.namespace.name"]) where attributes["k8s.namespace.name"] != nil`,
+            `set(attributes["pod"], attributes["k8s.pod.name"]) where attributes["k8s.pod.name"] != nil`,
+          ]
+        }
         output {
           metrics = [otelcol.processor.filter.scoped.input]
           logs    = [otelcol.processor.filter.scoped.input]
+          traces  = [otelcol.processor.filter.scoped.input]
         }
       }
 
@@ -364,9 +381,13 @@ alloy:
         logs {
           log_record = [`resource.attributes["namespace"] == nil`]
         }
+        traces {
+          span = [`resource.attributes["namespace"] == nil`]
+        }
         output {
           metrics = [otelcol.processor.memory_limiter.apps.input]
           logs    = [otelcol.processor.memory_limiter.apps.input]
+          traces  = [otelcol.processor.memory_limiter.apps.input]
         }
       }
 
@@ -377,6 +398,7 @@ alloy:
         output {
           metrics = [otelcol.processor.batch.apps.input]
           logs    = [otelcol.processor.batch.apps.input]
+          traces  = [otelcol.processor.batch.apps.input]
         }
       }
 
@@ -384,6 +406,7 @@ alloy:
         output {
           metrics = [otelcol.exporter.otlphttp.prometheus.input]
           logs    = [otelcol.exporter.otlphttp.loki.input]
+          traces  = [otelcol.exporter.otlphttp.tempo.input]
         }
       }
 
@@ -408,6 +431,17 @@ alloy:
       otelcol.exporter.otlphttp "loki" {
         client {
           endpoint = "https://ingest.ops.telos-srep.cloud/otlp"
+          auth     = otelcol.auth.basic.ingest.handler
+          tls {
+            ca_file = "/etc/telos-ca/ca.crt"
+          }
+        }
+      }
+
+      // Tempo OTLP 수신 (ingest.ops /v1/traces)
+      otelcol.exporter.otlphttp "tempo" {
+        client {
+          endpoint = "https://ingest.ops.telos-srep.cloud"
           auth     = otelcol.auth.basic.ingest.handler
           tls {
             ca_file = "/etc/telos-ca/ca.crt"
