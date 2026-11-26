@@ -1,0 +1,42 @@
+# grafana-community/tempo 3.2.1 (Tempo 3.1.1). 역할 observability 의 트레이스 저장, 단일 바이너리 + 블록 PVC (ADR 0030, design.md §6.5)
+# grafana/tempo 차트는 deprecated 라 grafana-community 차트를 쓴다(Grafana 차트와 같은 저장소).
+# Tempo 3 은 ingester·compactor 가 없고 한 프로세스가 받기·저장·보관을 한다. Kafka 는 필요 없다
+tempo:
+  # 보관 30일 [확정] (design.md §6.5). Tempo 3 은 이 값이 backend worker·scheduler 보관으로 들어간다
+  retention: 720h
+  reportingEnabled: false
+  # Alloy 가 OTLP gRPC 4317 로, 대상 클러스터는 ingest.ops 의 /v1/traces(HTTP 4318)로 온다.
+  # 차트 기본 Jaeger 수신은 남는다(차트 Service 템플릿이 jaeger.protocols 를 요구해 null 로 지우면 렌더링이 실패한다).
+  # 클러스터 안에서만 열리고 라우트가 없다
+  receivers:
+    otlp:
+      protocols:
+        grpc:
+          endpoint: "0.0.0.0:4317"
+        http:
+          endpoint: "0.0.0.0:4318"
+  # span 메트릭은 앱 SDK 메트릭과 겹친다 (신호별 단일 경로, ADR 0030)
+  metricsGenerator:
+    enabled: false
+  resources:
+    requests: { cpu: 50m, memory: 256Mi }
+    limits: { memory: 1Gi }
+  securityContext:
+    allowPrivilegeEscalation: false
+    capabilities: { drop: [ALL] }
+
+securityContext:
+  runAsUser: 10001
+  runAsGroup: 10001
+  fsGroup: 10001
+  runAsNonRoot: true
+  seccompProfile: { type: RuntimeDefault }
+
+persistence:
+  enabled: true
+  size: 10Gi
+
+nodeSelector: { workload: platform }
+
+serviceMonitor:
+  enabled: true

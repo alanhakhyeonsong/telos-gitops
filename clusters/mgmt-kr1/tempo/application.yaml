@@ -1,0 +1,42 @@
+# Tempo: 역할 observability 의 트레이스 저장, provider lgtm (ADR 0030, design.md §6.5). 단일 바이너리(Tempo 3, Kafka 없음).
+# 두 클러스터 Alloy 가 OTLP 로 보낸다. mgmt 는 Service 로, 대상 클러스터는 clusters/mgmt-kr1/gateway 의 ingest-traces 라우트로
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: tempo
+  namespace: telos-argocd
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"
+spec:
+  project: platform-mgmt
+  sources:
+    - repoURL: https://grafana-community.github.io/helm-charts
+      chart: tempo
+      targetRevision: 3.2.1
+      helm:
+        releaseName: tempo
+        valueFiles:
+          - $values/clusters/mgmt-kr1/tempo/values.yaml
+    - repoURL: git@github.com:alanhakhyeonsong/telos-gitops.git
+      targetRevision: main
+      ref: values
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: telos-observability
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    # 의존 대상(CRD, 네임스페이스, Secret)이 아직 없을 때를 위해 재시도한다 (app-of-apps 는 wave 순서를 보장하지 않는다)
+    retry:
+      limit: 10
+      backoff:
+        duration: 10s
+        factor: 2
+        maxDuration: 3m
+    syncOptions:
+      - CreateNamespace=true
+    managedNamespaceMetadata:
+      labels:
+        telos.io/tenant: platform
+        telos.io/purpose: platform-tool
