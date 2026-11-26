@@ -171,10 +171,15 @@ controller:
             exportOtelConfigurationAsEnvironmentVariables: false
             ignoredSteps: "dir,echo,isUnix,pwd,properties"
             disabledResourceProviders: "io.opentelemetry.instrumentation.resources.ProcessResourceProvider"
+            # web: Jenkins HTTP 요청마다 트레이스가 생겨 빌드 트레이스를 가린다. agent: 빌드 에이전트마다 OTel 설정을 10초 기다린다
+            # (preOnline 시간 초과 경고, 2026-11-26 실측). 빌드 트레이스는 Controller 에서 만들어지므로 둘 다 끈다.
+            # 이 플러그인은 JCasC 를 다시 읽어도 OTel SDK 를 다시 초기화하지 않는다. 값을 바꾸면 Jenkins Pod 를 재시작한다
             configurationProperties: |-
               otel.exporter.otlp.protocol=grpc
               otel.metrics.exporter=none
               otel.logs.exporter=none
+              otel.instrumentation.jenkins.web.enabled=false
+              otel.instrumentation.jenkins.agent.enabled=false
       # 소스 저장소 연결 (JCasC 변수 치환으로 마운트된 Secret 을 읽는다. 이 블록에서만 ${...} 를 쓴다)
       scm: |
         credentials:
