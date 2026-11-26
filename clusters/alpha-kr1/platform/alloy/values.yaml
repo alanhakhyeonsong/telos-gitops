@@ -2,6 +2,7 @@
 # make configure (Ansible target_platform_addons) 가 helm 으로 설치한다. Argo CD 가 동기화하지 않는다 (README).
 # 메트릭: kubelet·cAdvisor·node-exporter·kube-state-metrics 를 scrape 해 mgmt-kr1 Prometheus 로 remote write.
 # 로그: clusters/mgmt-kr1/alloy 와 같은 파이프라인으로 Loki push. 둘 다 ingest.ops 수집 호스트, 클러스터 basicAuth.
+# 앱 OTLP(관측 2차, ADR 0030): mgmt-kr1 alloy 와 같은 파이프라인, 보내는 곳만 ingest.ops OTLP 경로.
 # 자격 증명은 ExternalSecret alloy-ingest (OpenBao kv/clusters/alpha-kr1/observability/ingest, 스토어 openbao-observability)
 alloy:
   stabilityLevel: generally-available
@@ -14,10 +15,14 @@ alloy:
       valueFrom: { fieldRef: { fieldPath: spec.nodeName } }
   envFrom:
     - secretRef: { name: alloy-ingest }
-  # 노드 1대(4 GiB). 실측 뒤 조정 (docs/profiles/nhncloud.md)
+  extraPorts:
+    - { name: otlp-grpc, port: 4317, targetPort: 4317, protocol: TCP, appProtocol: grpc }
+    - { name: otlp-http, port: 4318, targetPort: 4318, protocol: TCP }
+  # 노드 1대(4 GiB). 메트릭 scrape·로그만으로 약 185Mi (2026-11-26 실측). OTLP memory_limiter 가 limit 의 70%(soft 55%)에서
+  # 막으므로 평소 사용량이 soft 밑에 오게 limit 을 잡는다 (docs/profiles/nhncloud.md)
   resources:
-    requests: { cpu: 20m, memory: 128Mi }
-    limits: { memory: 320Mi }
+    requests: { cpu: 20m, memory: 192Mi }
+    limits: { memory: 400Mi }
   configMap:
     content: |
       logging {
@@ -224,8 +229,149 @@ alloy:
         }
       }
 
+      // ---- 앱 OTLP (관측 2차, ADR 0030, design.md §6.5 OTel 수용 규칙) ----
+      // 범위 라벨(cluster·namespace·pod)은 수집기가 정한다. 앱이 보낸 값은 지우고 연결 출발지 Pod 로 다시 붙인다.
+      // 포털이 이 라벨로 팀 범위를 좁히므로 다른 팀 네임스페이스를 사칭한 신호가 섞이면 안 된다.
+      otelcol.receiver.otlp "apps" {
+        grpc {
+          endpoint = "0.0.0.0:4317"
+        }
+        http {
+          endpoint = "0.0.0.0:4318"
+        }
+        output {
+          metrics = [otelcol.processor.transform.scrub.input]
+          logs    = [otelcol.processor.transform.scrub.input]
+        }
+      }
+
+      otelcol.processor.transform "scrub" {
+        error_mode = "ignore"
+        metric_statements {
+          context    = "resource"
+          statements = [`delete_matching_keys(attributes, "^(k8s\\..+|cluster|namespace|pod)$")`]
+        }
+        log_statements {
+          context    = "resource"
+          statements = [`delete_matching_keys(attributes, "^(k8s\\..+|cluster|namespace|pod)$")`]
+        }
+        output {
+          metrics = [otelcol.processor.k8sattributes.apps.input]
+          logs    = [otelcol.processor.k8sattributes.apps.input]
+        }
+      }
+
+      // Service 가 노드 안으로만 보내므로 이 노드의 Pod 만 본다 (메모리)
+      otelcol.processor.k8sattributes "apps" {
+        pod_association {
+          source {
+            from = "connection"
+          }
+        }
+        extract {
+          metadata = ["k8s.namespace.name", "k8s.pod.name"]
+        }
+        filter {
+          node = sys.env("NODE_NAME")
+        }
+        output {
+          metrics = [otelcol.processor.transform.scope.input]
+          logs    = [otelcol.processor.transform.scope.input]
+        }
+      }
+
+      otelcol.processor.transform "scope" {
+        error_mode = "ignore"
+        metric_statements {
+          context    = "resource"
+          statements = [
+            `set(attributes["cluster"], "alpha-kr1")`,
+            `set(attributes["k8s.cluster.name"], "alpha-kr1")`,
+            `set(attributes["namespace"], attributes["k8s.namespace.name"]) where attributes["k8s.namespace.name"] != nil`,
+            `set(attributes["pod"], attributes["k8s.pod.name"]) where attributes["k8s.pod.name"] != nil`,
+          ]
+        }
+        log_statements {
+          context    = "resource"
+          statements = [
+            `set(attributes["cluster"], "alpha-kr1")`,
+            `set(attributes["k8s.cluster.name"], "alpha-kr1")`,
+            `set(attributes["namespace"], attributes["k8s.namespace.name"]) where attributes["k8s.namespace.name"] != nil`,
+            `set(attributes["pod"], attributes["k8s.pod.name"]) where attributes["k8s.pod.name"] != nil`,
+          ]
+        }
+        output {
+          metrics = [otelcol.processor.filter.scoped.input]
+          logs    = [otelcol.processor.filter.scoped.input]
+        }
+      }
+
+      // 출발지 Pod 를 찾지 못한 신호(hostNetwork, 노드 밖)는 범위를 정할 수 없어 버린다
+      otelcol.processor.filter "scoped" {
+        error_mode = "ignore"
+        metrics {
+          metric = [`resource.attributes["namespace"] == nil`]
+        }
+        logs {
+          log_record = [`resource.attributes["namespace"] == nil`]
+        }
+        output {
+          metrics = [otelcol.processor.memory_limiter.apps.input]
+          logs    = [otelcol.processor.memory_limiter.apps.input]
+        }
+      }
+
+      otelcol.processor.memory_limiter "apps" {
+        check_interval         = "1s"
+        limit_percentage       = 70
+        spike_limit_percentage = 15
+        output {
+          metrics = [otelcol.processor.batch.apps.input]
+          logs    = [otelcol.processor.batch.apps.input]
+        }
+      }
+
+      otelcol.processor.batch "apps" {
+        output {
+          metrics = [otelcol.exporter.otlphttp.prometheus.input]
+          logs    = [otelcol.exporter.otlphttp.loki.input]
+        }
+      }
+
+      // 보내는 곳: ingest.ops 수집 호스트의 OTLP 경로, 메트릭·로그 경로와 같은 클러스터 basicAuth
+      otelcol.auth.basic "ingest" {
+        username = sys.env("INGEST_USERNAME")
+        password = sys.env("INGEST_PASSWORD")
+      }
+
+      // Prometheus 내장 OTLP 수신 (/api/v1/otlp/v1/metrics). cumulative 만 받는다 (mgmt-kr1 alloy 주석)
+      otelcol.exporter.otlphttp "prometheus" {
+        client {
+          endpoint = "https://ingest.ops.telos-srep.cloud/api/v1/otlp"
+          auth     = otelcol.auth.basic.ingest.handler
+          tls {
+            ca_file = "/etc/telos-ca/ca.crt"
+          }
+        }
+      }
+
+      // Loki OTLP 수신 (/otlp/v1/logs)
+      otelcol.exporter.otlphttp "loki" {
+        client {
+          endpoint = "https://ingest.ops.telos-srep.cloud/otlp"
+          auth     = otelcol.auth.basic.ingest.handler
+          tls {
+            ca_file = "/etc/telos-ca/ca.crt"
+          }
+        }
+      }
+
 controller:
   type: daemonset
+
+service:
+  # 앱은 같은 노드의 Alloy 로 보낸다 (mgmt-kr1 alloy 주석)
+  internalTrafficPolicy: Local
   volumes:
     extra:
       - name: telos-ca-bundle
