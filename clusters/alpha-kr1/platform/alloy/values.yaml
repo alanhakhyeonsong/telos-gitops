@@ -176,9 +176,10 @@ alloy:
           source_labels = ["__meta_kubernetes_pod_name"]
           target_label  = "pod"
         }
-        // job 은 앱 이름 (OTLP service.name → job, mgmt PodMonitor 와 같다)
+        // job 은 <테넌트>/<앱> (OTLP service.namespace/service.name → job, mgmt PodMonitor 와 같다)
         rule {
-          source_labels = ["__meta_kubernetes_pod_label_app_kubernetes_io_name"]
+          source_labels = ["__meta_kubernetes_pod_label_telos_io_tenant", "__meta_kubernetes_pod_label_telos_io_app"]
+          separator     = "/"
           target_label  = "job"
         }
       }

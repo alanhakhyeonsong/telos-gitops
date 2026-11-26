@@ -16,7 +16,7 @@ spec:
   podMetricsEndpoints:
     - port: metrics
       path: {{ $m.path }}
-      # job 은 앱 이름. OTLP 경로(service.name → job)와 같다
+      # job 은 <테넌트>/<앱>. OTLP 경로(service.namespace/service.name → job, 차트가 service.namespace 에 테넌트를 넣는다)와 같다
       relabelings:
-        - { action: replace, targetLabel: job, replacement: {{ .Values.global.app | quote }} }
+        - { action: replace, targetLabel: job, replacement: {{ printf "%s/%s" .Values.global.tenant .Values.global.app | quote }} }
 {{- end }}
