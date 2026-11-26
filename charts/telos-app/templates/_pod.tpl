@@ -27,6 +27,8 @@ failureThreshold: {{ . }}
 {{- with $v.trace.sourceSha }}{{ $_ := set $platformAnnotations "telos.io/source-sha" . }}{{ end -}}
 {{- with $v.trace.buildTag }}{{ $_ := set $platformAnnotations "telos.io/build-tag" . }}{{ end -}}
 {{- with $v.trace.buildId }}{{ $_ := set $platformAnnotations "telos.io/build-id" (toString .) }}{{ end -}}
+{{- /* 메트릭 scrape 보조 경로 (ADR 0030, D3). PodMonitor CRD 가 없는 대상 클러스터는 Alloy 가 이 어노테이션을 보고 scrape 한다 */ -}}
+{{- if $v.observability.metrics.scrape }}{{ $_ := set $platformAnnotations "telos.io/metrics-scrape" "true" }}{{ $_ := set $platformAnnotations "telos.io/metrics-path" $v.observability.metrics.path }}{{ end -}}
 {{- if or $v.config.env $v.config.files }}
 {{- $_ := set $platformAnnotations "checksum/config" (include (print .Template.BasePath "/configmap.yaml") . | sha256sum) }}
 {{- end -}}

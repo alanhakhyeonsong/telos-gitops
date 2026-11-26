@@ -2,7 +2,7 @@ apiVersion: v2
 name: telos-app
 description: Telos 표준 사용자 앱 차트 (service, worker, cronjob). 테넌트 저장소가 버전을 고정해 쓴다 (design.md §3.5, ADR 0012)
 type: application
-version: 0.2.0
-appVersion: "0.2.0"
+version: 0.3.0
+appVersion: "0.3.0"
 # lifecycle.preStop.sleep 이 GA 인 1.32 이상만 지원한다 (대상 k3s 1.35)
 kubeVersion: ">=1.32.0-0"

@@ -1,7 +1,8 @@
 {{- include "telos-app.validate" . }}
-{{- if .Values.observability.metrics.scrape }}
+{{- /* PodMonitor CRD 가 있는 클러스터(Management Prometheus)만. 없는 대상 클러스터는 Pod 어노테이션으로 Alloy 가 scrape 한다 (ADR 0030) */}}
+{{- if and .Values.observability.metrics.scrape (.Capabilities.APIVersions.Has "monitoring.coreos.com/v1/PodMonitor") }}
 {{- $m := .Values.observability.metrics }}
-# 메트릭 수집 대상 선언. 수집은 클러스터 Alloy 가 한다 (design.md §6.5)
+# 메트릭 수집 대상 선언 (design.md §6.5). OTLP push 를 쓰는 앱은 켜지 않는다 (앱마다 경로 하나)
 apiVersion: monitoring.coreos.com/v1
 kind: PodMonitor
 metadata:
@@ -15,4 +16,7 @@ spec:
   podMetricsEndpoints:
     - port: metrics
       path: {{ $m.path }}
+      # job 은 앱 이름. OTLP 경로(service.name → job)와 같다
+      relabelings:
+        - { action: replace, targetLabel: job, replacement: {{ .Values.global.app | quote }} }
 {{- end }}
