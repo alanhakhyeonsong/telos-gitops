@@ -5,5 +5,6 @@
    | replace "__GITOPS_REPO__" .Values.gitopsRepo
    | replace "__CHART_REPO__" .Values.chartRepo
    | replace "__APPS_DOMAIN__" .Values.appsDomain
+   | replace "__OTLP_ENDPOINT__" (.Values.otlpEndpoint | toString)
    | replace "__TARGET_CLUSTERS__" (include "telos-tenant.targetClusters" .) }}
 {{- end }}

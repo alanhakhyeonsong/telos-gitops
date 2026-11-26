@@ -37,6 +37,8 @@ spec:
             # 프로필별 값 (2026-11-25 결정: 공유 파일의 프로필 값은 clusters/<CLUSTER_ID>/ 에 둔다)
             chartRepo: harbor.telos-srep.cloud/telos-charts
             appsDomain: apps.telos-srep.cloud
+            # 앱 OTLP 는 같은 클러스터 Alloy 로 (관측 2차, ADR 0030). internalTrafficPolicy Local 이라 같은 노드 Alloy 가 받는다
+            otlpEndpoint: http://alloy.telos-observability.svc:4318
             knownClusters: [mgmt-kr1, alpha-kr1]
             managementCluster: mgmt-kr1
             {{- if and (hasKey . "deploy") (hasKey .deploy "targetClusters") }}

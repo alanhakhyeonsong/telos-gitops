@@ -52,6 +52,8 @@ spec:
               - { name: global.app, value: "{{ index .path.segments 1 }}" }
               - { name: global.clusterId, value: "{{ .clusterId }}" }
               - { name: global.appsDomain, value: __APPS_DOMAIN__ }
+              # 같은 클러스터 Alloy OTLP 주소. 두 클러스터 모두 같은 Service 이름이다 (ADR 0030)
+              - { name: global.otlpEndpoint, value: "__OTLP_ENDPOINT__" }
         - repoURL: __GITOPS_REPO__
           targetRevision: main
           ref: values

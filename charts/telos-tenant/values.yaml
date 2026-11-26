@@ -3,6 +3,9 @@ gitopsRepo: ""        # 테넌트 GitOps 저장소. 비어 있으면 AppProject�
 # 표준 앱 차트 OCI 저장소 (역할 container-registry, ADR 0014)
 chartRepo: harbor.telos.internal/telos-charts
 appsDomain: apps.telos.internal
+# 앱이 OTLP 를 보낼 같은 클러스터 수집기(Alloy) 주소. 표준 앱 차트 global.otlpEndpoint 로 넣는다 (관측 2차, ADR 0030).
+# 비어 있으면 넣지 않는다 (local 프로필은 관측을 끈다)
+otlpEndpoint: ""
 # 앱이 배포될 수 있는 대상 클러스터 (Argo CD 클러스터 Secret 이름 = CLUSTER_ID). tenants/<t>.yaml 의 deploy.targetClusters.
 # 두 프로필 id 가 함께 올 수 있고, knownClusters 에 있는 것만 쓴다 (N6 계약 D1)
 targetClusters: [alpha]
