@@ -299,15 +299,15 @@ alloy:
         error_mode = "ignore"
         metric_statements {
           context    = "resource"
-          statements = [`delete_matching_keys(attributes, "^(k8s\\..+|cluster|namespace|pod)$")`]
+          statements = [`delete_matching_keys(resource.attributes, "^(k8s\\..+|cluster|namespace|pod)$")`]
         }
         log_statements {
           context    = "resource"
-          statements = [`delete_matching_keys(attributes, "^(k8s\\..+|cluster|namespace|pod)$")`]
+          statements = [`delete_matching_keys(resource.attributes, "^(k8s\\..+|cluster|namespace|pod)$")`]
         }
         trace_statements {
           context    = "resource"
-          statements = [`delete_matching_keys(attributes, "^(k8s\\..+|cluster|namespace|pod)$")`]
+          statements = [`delete_matching_keys(resource.attributes, "^(k8s\\..+|cluster|namespace|pod)$")`]
         }
         output {
           metrics = [otelcol.processor.k8sattributes.apps.input]
@@ -341,28 +341,28 @@ alloy:
         metric_statements {
           context    = "resource"
           statements = [
-            `set(attributes["cluster"], "alpha-kr1")`,
-            `set(attributes["k8s.cluster.name"], "alpha-kr1")`,
-            `set(attributes["namespace"], attributes["k8s.namespace.name"]) where attributes["k8s.namespace.name"] != nil`,
-            `set(attributes["pod"], attributes["k8s.pod.name"]) where attributes["k8s.pod.name"] != nil`,
+            `set(resource.attributes["cluster"], "alpha-kr1")`,
+            `set(resource.attributes["k8s.cluster.name"], "alpha-kr1")`,
+            `set(resource.attributes["namespace"], resource.attributes["k8s.namespace.name"]) where resource.attributes["k8s.namespace.name"] != nil`,
+            `set(resource.attributes["pod"], resource.attributes["k8s.pod.name"]) where resource.attributes["k8s.pod.name"] != nil`,
           ]
         }
         log_statements {
           context    = "resource"
           statements = [
-            `set(attributes["cluster"], "alpha-kr1")`,
-            `set(attributes["k8s.cluster.name"], "alpha-kr1")`,
-            `set(attributes["namespace"], attributes["k8s.namespace.name"]) where attributes["k8s.namespace.name"] != nil`,
-            `set(attributes["pod"], attributes["k8s.pod.name"]) where attributes["k8s.pod.name"] != nil`,
+            `set(resource.attributes["cluster"], "alpha-kr1")`,
+            `set(resource.attributes["k8s.cluster.name"], "alpha-kr1")`,
+            `set(resource.attributes["namespace"], resource.attributes["k8s.namespace.name"]) where resource.attributes["k8s.namespace.name"] != nil`,
+            `set(resource.attributes["pod"], resource.attributes["k8s.pod.name"]) where resource.attributes["k8s.pod.name"] != nil`,
           ]
         }
         trace_statements {
           context    = "resource"
           statements = [
-            `set(attributes["cluster"], "alpha-kr1")`,
-            `set(attributes["k8s.cluster.name"], "alpha-kr1")`,
-            `set(attributes["namespace"], attributes["k8s.namespace.name"]) where attributes["k8s.namespace.name"] != nil`,
-            `set(attributes["pod"], attributes["k8s.pod.name"]) where attributes["k8s.pod.name"] != nil`,
+            `set(resource.attributes["cluster"], "alpha-kr1")`,
+            `set(resource.attributes["k8s.cluster.name"], "alpha-kr1")`,
+            `set(resource.attributes["namespace"], resource.attributes["k8s.namespace.name"]) where resource.attributes["k8s.namespace.name"] != nil`,
+            `set(resource.attributes["pod"], resource.attributes["k8s.pod.name"]) where resource.attributes["k8s.pod.name"] != nil`,
           ]
         }
         output {
