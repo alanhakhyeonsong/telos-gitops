@@ -159,6 +159,22 @@ controller:
                 protectedPaths: "/**/api/**,/job/**,/whoAmI/**"
                 usernameClaim: "azp"
                 groupsClaim: "groups"
+      # 빌드 트레이스 (관측 2차, ADR 0030). 같은 클러스터 Alloy OTLP(gRPC)로 보낸다. Jenkins 지표는 prometheus 플러그인 scrape 가
+      # 이미 있으므로 OTel 지표·로그 내보내기는 끈다(신호별 단일 경로). 빌드 Pod 에 OTEL_* 를 넣지 않는다
+      opentelemetry: |
+        unclassified:
+          openTelemetry:
+            endpoint: "http://alloy.telos-observability.svc:4317"
+            authentication: "noAuthentication"
+            serviceName: "jenkins"
+            serviceNamespace: "telos"
+            exportOtelConfigurationAsEnvironmentVariables: false
+            ignoredSteps: "dir,echo,isUnix,pwd,properties"
+            disabledResourceProviders: "io.opentelemetry.instrumentation.resources.ProcessResourceProvider"
+            configurationProperties: |-
+              otel.exporter.otlp.protocol=grpc
+              otel.metrics.exporter=none
+              otel.logs.exporter=none
       # 소스 저장소 연결 (JCasC 변수 치환으로 마운트된 Secret 을 읽는다. 이 블록에서만 ${...} 를 쓴다)
       scm: |
         credentials:
