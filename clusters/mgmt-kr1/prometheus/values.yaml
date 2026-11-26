@@ -140,3 +140,103 @@ prometheus:
     resources:
       requests: { cpu: 200m, memory: 1Gi }
       limits: { memory: 2Gi }
+
+# Telos 알림 규칙 (관측 2차, ADR 0030, design.md §6.5). 차트 기본 규칙(kubernetes·node 등) 위에 더한다.
+# 알림 라벨에 cluster·namespace 를 남겨 포털 웹훅(다음 계획)이 팀·앱을 찾게 한다. 앱 네임스페이스는 app-<테넌트>-<앱> 이다.
+# 앱 지표는 OTLP(Micrometer) 이름이다: http_server_requests_seconds_{count,bucket}, job=<테넌트>/<앱>
+additionalPrometheusRulesMap:
+  telos-app:
+    groups:
+      - name: telos-app-golden-signals
+        rules:
+          - alert: TelosAppHighErrorRate
+            # 요청이 거의 없을 때 한두 건 실패로 울리지 않게 초당 0.1 건 이상일 때만 본다
+            expr: |
+              (
+                sum by (cluster, namespace, job) (rate(http_server_requests_seconds_count{namespace=~"app-.+", status=~"5.."}[5m]))
+                /
+                sum by (cluster, namespace, job) (rate(http_server_requests_seconds_count{namespace=~"app-.+"}[5m]))
+              ) > 0.05
+              and
+              sum by (cluster, namespace, job) (rate(http_server_requests_seconds_count{namespace=~"app-.+"}[5m])) > 0.1
+            for: 10m
+            labels: { severity: warning, telos_scope: app }
+            annotations:
+              summary: "{{ $labels.job }} 5xx 비율이 5% 를 넘음 ({{ $labels.cluster }})"
+              description: "최근 5분 5xx 비율 {{ $value | humanizePercentage }}"
+          - alert: TelosAppHighLatencyP95
+            expr: |
+              histogram_quantile(0.95,
+                sum by (cluster, namespace, job, le) (rate(http_server_requests_seconds_bucket{namespace=~"app-.+"}[5m]))
+              ) > 1
+            for: 10m
+            labels: { severity: warning, telos_scope: app }
+            annotations:
+              summary: "{{ $labels.job }} p95 응답 시간이 1초를 넘음 ({{ $labels.cluster }})"
+              description: "최근 5분 p95 {{ $value | humanizeDuration }}"
+          - alert: TelosAppRestarting
+            expr: increase(kube_pod_container_status_restarts_total{namespace=~"app-.+"}[15m]) > 2
+            labels: { severity: warning, telos_scope: app }
+            annotations:
+              summary: "{{ $labels.namespace }}/{{ $labels.pod }} 15분 동안 재시작 {{ $value | humanize }}회 ({{ $labels.cluster }})"
+  telos-platform:
+    groups:
+      - name: telos-platform
+        rules:
+          # Argo CD 동기화·상태. 포털이 앱을 찾도록 namespace 를 배포 대상 네임스페이스로 바꾼다 (원래 값은 Argo CD 네임스페이스)
+          - alert: TelosArgoCDAppDegraded
+            expr: label_replace(argocd_app_info{health_status=~"Degraded|Missing"}, "namespace", "$1", "dest_namespace", "(.+)") == 1
+            for: 10m
+            labels: { severity: warning, telos_scope: platform }
+            annotations:
+              summary: "Argo CD 앱 {{ $labels.name }} 상태 {{ $labels.health_status }}"
+          - alert: TelosArgoCDAppOutOfSync
+            expr: label_replace(argocd_app_info{sync_status="OutOfSync", autosync_enabled="true"}, "namespace", "$1", "dest_namespace", "(.+)") == 1
+            for: 15m
+            labels: { severity: warning, telos_scope: platform }
+            annotations:
+              summary: "Argo CD 앱 {{ $labels.name }} 이 15분 넘게 OutOfSync (자동 동기화 켜짐)"
+          - alert: TelosArgoCDSyncFailed
+            expr: increase(argocd_app_sync_total{phase=~"Error|Failed"}[15m]) > 0
+            labels: { severity: warning, telos_scope: platform }
+            annotations:
+              summary: "Argo CD 앱 {{ $labels.name }} 동기화 실패 ({{ $labels.phase }})"
+          # 대상 클러스터 연결: Argo CD 연결과 지표 수집(ingest.ops 경유 alpha 지표)이 끊겼는지
+          - alert: TelosClusterConnectionDown
+            expr: argocd_cluster_connection_status == 0
+            for: 5m
+            labels: { severity: critical, telos_scope: platform }
+            annotations:
+              summary: "Argo CD 가 클러스터 {{ $labels.server }} 에 연결하지 못함"
+          - alert: TelosTargetClusterTelemetryMissing
+            expr: absent(up{cluster="alpha-kr1", job="kubelet"})
+            for: 10m
+            labels: { severity: critical, telos_scope: platform, cluster: alpha-kr1 }
+            annotations:
+              summary: "alpha-kr1 지표가 10분 넘게 들어오지 않음 (Alloy → ingest.ops 경로 확인)"
+          # 빌드 대기열 (design.md §6.5 확장 판단: 대기열이 지속되면 빌드 워커 증설)
+          - alert: TelosBuildQueueBacklog
+            expr: jenkins_queue_buildable_value > 3
+            for: 15m
+            labels: { severity: warning, telos_scope: platform }
+            annotations:
+              summary: "Jenkins 빌드 대기열 {{ $value }}건이 15분 넘게 줄지 않음 (빌드 워커 증설 검토)"
+          - alert: TelosBuildQueueStuck
+            expr: jenkins_queue_stuck_value > 0
+            for: 15m
+            labels: { severity: warning, telos_scope: platform }
+            annotations:
+              summary: "Jenkins 대기열에 멈춘 항목 {{ $value }}건"
+          # 인증서 만료 (cert-manager 가 갱신하지 못하면 14일 전부터 알린다. Let's Encrypt 는 30일 전에 갱신한다)
+          - alert: TelosCertificateExpiringSoon
+            expr: (certmanager_certificate_expiration_timestamp_seconds - time()) < 14 * 24 * 3600
+            for: 1h
+            labels: { severity: warning, telos_scope: platform }
+            annotations:
+              summary: "인증서 {{ $labels.namespace }}/{{ $labels.name }} 만료까지 {{ $value | humanizeDuration }}"
+          - alert: TelosCertificateNotReady
+            expr: certmanager_certificate_ready_status{condition="False"} == 1
+            for: 30m
+            labels: { severity: warning, telos_scope: platform }
+            annotations:
+              summary: "인증서 {{ $labels.namespace }}/{{ $labels.name }} 가 30분 넘게 Ready 아님"
