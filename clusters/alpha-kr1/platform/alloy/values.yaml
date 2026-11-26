@@ -141,6 +141,55 @@ alloy:
         forward_to      = [prometheus.remote_write.ingest.receiver]
       }
 
+      // 앱 메트릭 scrape 보조 경로 (ADR 0030, D3). 표준 앱 차트 metrics.scrape 가 붙이는 Pod 어노테이션을 본다.
+      // 대상 클러스터에는 PodMonitor CRD 가 없다. 범위 라벨은 target 라벨로 정하고(honor_labels 끔) 앱이 노출한 같은 이름은 exported_* 가 된다
+      discovery.relabel "appmetrics" {
+        targets = discovery.kubernetes.pods.targets
+        rule {
+          source_labels = ["__meta_kubernetes_pod_annotation_telos_io_metrics_scrape"]
+          regex         = "true"
+          action        = "keep"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_namespace"]
+          regex         = "app-.+"
+          action        = "keep"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_container_port_name"]
+          regex         = "metrics"
+          action        = "keep"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_annotation_telos_io_metrics_path"]
+          target_label  = "__metrics_path__"
+        }
+        rule {
+          target_label = "cluster"
+          replacement  = "alpha-kr1"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_namespace"]
+          target_label  = "namespace"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_pod_name"]
+          target_label  = "pod"
+        }
+        // job 은 앱 이름 (OTLP service.name → job, mgmt PodMonitor 와 같다)
+        rule {
+          source_labels = ["__meta_kubernetes_pod_label_app_kubernetes_io_name"]
+          target_label  = "job"
+        }
+      }
+
+      prometheus.scrape "appmetrics" {
+        targets         = discovery.relabel.appmetrics.output
+        scrape_interval = "30s"
+        honor_labels    = false
+        forward_to      = [prometheus.remote_write.ingest.receiver]
+      }
+
       // ---------------------------------------------------------------- 로그
       // 이 노드의 Pod 만 (DaemonSet)
       discovery.kubernetes "pods" {
