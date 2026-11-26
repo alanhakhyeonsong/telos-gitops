@@ -27,6 +27,14 @@ loki:
     reject_old_samples_max_age: 168h
     ingestion_rate_mb: 8
     ingestion_burst_size_mb: 16
+    # OTLP 로그(/otlp/v1/logs, 관측 2차 ADR 0030)의 색인 라벨을 범위 라벨로 좁힌다. 기본 목록은 k8s.pod.name 등
+    # 변동 값을 색인해 카디널리티가 커진다. 나머지 리소스 속성·traceId 는 structured metadata 로 남는다
+    otlp_config:
+      resource_attributes:
+        ignore_defaults: true
+        attributes_config:
+          - action: index_label
+            attributes: [cluster, namespace, service.name]
   compactor:
     retention_enabled: true
     delete_request_store: filesystem

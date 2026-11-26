@@ -1,6 +1,6 @@
-# grafana/alloy 1.15.0 (Alloy v1.21.3). 역할 observability 의 수집기, mgmt-kr1 은 로그만 (ADR 0029, design.md §6.5)
-# 메트릭은 Prometheus 가 직접 scrape 한다. 같은 지표를 두 경로로 모으지 않는다.
-# 로그 파이프라인은 clusters/alpha-kr1/platform/alloy/values.yaml 과 같다 (보내는 곳과 cluster 값만 다르다)
+# grafana/alloy 1.15.0 (Alloy v1.21.3). 역할 observability 의 수집기 (ADR 0029, 0030, design.md §6.5)
+# mgmt-kr1: 인프라 메트릭은 Prometheus 가 직접 scrape 한다. Alloy 는 Pod 로그(파일)와 앱 OTLP(관측 2차)를 받는다.
+# 로그·OTLP 파이프라인은 clusters/alpha-kr1/platform/alloy/values.yaml 과 같다 (보내는 곳과 cluster 값만 다르다)
 alloy:
   stabilityLevel: generally-available
   mounts:
@@ -8,9 +8,14 @@ alloy:
   extraEnv:
     - name: NODE_NAME
       valueFrom: { fieldRef: { fieldPath: spec.nodeName } }
+  # 앱 OTLP 수신 (관측 2차, ADR 0030). Service 는 internalTrafficPolicy Local 이라 앱은 같은 노드의 Alloy 로 보낸다
+  extraPorts:
+    - { name: otlp-grpc, port: 4317, targetPort: 4317, protocol: TCP, appProtocol: grpc }
+    - { name: otlp-http, port: 4318, targetPort: 4318, protocol: TCP }
+  # 로그만 쓸 때 약 130Mi (2026-11-26 실측). OTLP 버퍼는 memory_limiter 가 limit 의 70% 에서 막는다
   resources:
-    requests: { cpu: 20m, memory: 96Mi }
-    limits: { memory: 256Mi }
+    requests: { cpu: 20m, memory: 128Mi }
+    limits: { memory: 384Mi }
   configMap:
     content: |
       logging {
@@ -98,8 +103,136 @@ alloy:
         }
       }
 
+      // ---- 앱 OTLP (관측 2차, ADR 0030, design.md §6.5 OTel 수용 규칙) ----
+      // 범위 라벨(cluster·namespace·pod)은 수집기가 정한다. 앱이 보낸 값은 지우고 연결 출발지 Pod 로 다시 붙인다.
+      // 포털이 이 라벨로 팀 범위를 좁히므로 다른 팀 네임스페이스를 사칭한 신호가 섞이면 안 된다.
+      otelcol.receiver.otlp "apps" {
+        grpc {
+          endpoint = "0.0.0.0:4317"
+        }
+        http {
+          endpoint = "0.0.0.0:4318"
+        }
+        output {
+          metrics = [otelcol.processor.transform.scrub.input]
+          logs    = [otelcol.processor.transform.scrub.input]
+        }
+      }
+
+      otelcol.processor.transform "scrub" {
+        error_mode = "ignore"
+        metric_statements {
+          context    = "resource"
+          statements = [`delete_matching_keys(attributes, "^(k8s\\..+|cluster|namespace|pod)$")`]
+        }
+        log_statements {
+          context    = "resource"
+          statements = [`delete_matching_keys(attributes, "^(k8s\\..+|cluster|namespace|pod)$")`]
+        }
+        output {
+          metrics = [otelcol.processor.k8sattributes.apps.input]
+          logs    = [otelcol.processor.k8sattributes.apps.input]
+        }
+      }
+
+      // Service 가 노드 안으로만 보내므로 이 노드의 Pod 만 본다 (메모리)
+      otelcol.processor.k8sattributes "apps" {
+        pod_association {
+          source {
+            from = "connection"
+          }
+        }
+        extract {
+          metadata = ["k8s.namespace.name", "k8s.pod.name"]
+        }
+        filter {
+          node = sys.env("NODE_NAME")
+        }
+        output {
+          metrics = [otelcol.processor.transform.scope.input]
+          logs    = [otelcol.processor.transform.scope.input]
+        }
+      }
+
+      otelcol.processor.transform "scope" {
+        error_mode = "ignore"
+        metric_statements {
+          context    = "resource"
+          statements = [
+            `set(attributes["cluster"], "mgmt-kr1")`,
+            `set(attributes["k8s.cluster.name"], "mgmt-kr1")`,
+            `set(attributes["namespace"], attributes["k8s.namespace.name"]) where attributes["k8s.namespace.name"] != nil`,
+            `set(attributes["pod"], attributes["k8s.pod.name"]) where attributes["k8s.pod.name"] != nil`,
+          ]
+        }
+        log_statements {
+          context    = "resource"
+          statements = [
+            `set(attributes["cluster"], "mgmt-kr1")`,
+            `set(attributes["k8s.cluster.name"], "mgmt-kr1")`,
+            `set(attributes["namespace"], attributes["k8s.namespace.name"]) where attributes["k8s.namespace.name"] != nil`,
+            `set(attributes["pod"], attributes["k8s.pod.name"]) where attributes["k8s.pod.name"] != nil`,
+          ]
+        }
+        output {
+          metrics = [otelcol.processor.filter.scoped.input]
+          logs    = [otelcol.processor.filter.scoped.input]
+        }
+      }
+
+      // 출발지 Pod 를 찾지 못한 신호(hostNetwork, 노드 밖)는 범위를 정할 수 없어 버린다
+      otelcol.processor.filter "scoped" {
+        error_mode = "ignore"
+        metrics {
+          metric = [`resource.attributes["namespace"] == nil`]
+        }
+        logs {
+          log_record = [`resource.attributes["namespace"] == nil`]
+        }
+        output {
+          metrics = [otelcol.processor.memory_limiter.apps.input]
+          logs    = [otelcol.processor.memory_limiter.apps.input]
+        }
+      }
+
+      otelcol.processor.memory_limiter "apps" {
+        check_interval         = "1s"
+        limit_percentage       = 70
+        spike_limit_percentage = 15
+        output {
+          metrics = [otelcol.processor.batch.apps.input]
+          logs    = [otelcol.processor.batch.apps.input]
+        }
+      }
+
+      otelcol.processor.batch "apps" {
+        output {
+          metrics = [otelcol.exporter.otlphttp.prometheus.input]
+          logs    = [otelcol.exporter.otlphttp.loki.input]
+        }
+      }
+
+      // Prometheus 내장 OTLP 수신 (/api/v1/otlp/v1/metrics). cumulative 만 받는다. 앱은 cumulative 로 보낸다(Micrometer 기본).
+      // delta 변환 컴포넌트(otelcol.processor.deltatocumulative)는 experimental 이라 쓰지 않는다 (design.md §6.5)
+      otelcol.exporter.otlphttp "prometheus" {
+        client {
+          endpoint = "http://prometheus-kube-prometheus-prometheus.telos-observability.svc:9090/api/v1/otlp"
+        }
+      }
+
+      // Loki OTLP 수신 (/otlp/v1/logs)
+      otelcol.exporter.otlphttp "loki" {
+        client {
+          endpoint = "http://loki.telos-observability.svc:3100/otlp"
+        }
+      }
+
 controller:
   type: daemonset
+
+service:
+  # 앱은 같은 노드의 Alloy 로 보낸다. k8sattributes 가 이 노드 Pod 만 보고 출발지를 찾는다
+  internalTrafficPolicy: Local
   # 빌드 전용 노드(taint dedicated=ci-build) 의 빌드 Pod 로그도 모은다
   tolerations:
     - { key: dedicated, operator: Exists, effect: NoSchedule }

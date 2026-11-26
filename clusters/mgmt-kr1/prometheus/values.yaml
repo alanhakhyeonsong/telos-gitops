@@ -79,6 +79,13 @@ prometheus:
             requests: { storage: 20Gi }
     # 대상 클러스터 Alloy 가 /api/v1/write 로 보낸다 (ingest.ops 수집 호스트, basicAuth). 보내는 쪽이 cluster 라벨을 붙인다
     enableRemoteWriteReceiver: true
+    # 앱 메트릭 OTLP 수신 /api/v1/otlp/v1/metrics (관측 2차, ADR 0030). Alloy 가 보낸다 (alpha 는 ingest.ops 경유)
+    # 범위 라벨은 Alloy 가 정한 cluster·namespace·pod 만 승격해 인프라 메트릭과 같은 이름으로 조인한다. service.name 은 job.
+    # 이름 변환은 기본값으로 고정한다 (design.md §6.5 OTel 수용 규칙)
+    enableOTLPReceiver: true
+    otlp:
+      translationStrategy: UnderscoreEscapingWithSuffixes
+      promoteResourceAttributes: [cluster, namespace, pod]
     # 모든 지표에 cluster 라벨을 저장한다. externalLabels 는 원격 전송·경보에만 붙어 Grafana 조회에 안 보이므로
     # 기본 scrape class 로 붙인다 (ServiceMonitor·PodMonitor 전부)
     scrapeClasses:
