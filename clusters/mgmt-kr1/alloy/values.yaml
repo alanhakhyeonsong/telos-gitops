@@ -229,13 +229,13 @@ alloy:
 
 controller:
   type: daemonset
+  # 빌드 전용 노드(taint dedicated=ci-build) 의 빌드 Pod 로그도 모은다
+  tolerations:
+    - { key: dedicated, operator: Exists, effect: NoSchedule }
 
 service:
   # 앱은 같은 노드의 Alloy 로 보낸다. k8sattributes 가 이 노드 Pod 만 보고 출발지를 찾는다
   internalTrafficPolicy: Local
-  # 빌드 전용 노드(taint dedicated=ci-build) 의 빌드 Pod 로그도 모은다
-  tolerations:
-    - { key: dedicated, operator: Exists, effect: NoSchedule }
 
 serviceMonitor:
   enabled: true

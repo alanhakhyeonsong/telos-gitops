@@ -368,14 +368,14 @@ alloy:
 
 controller:
   type: daemonset
-
-service:
-  # 앱은 같은 노드의 Alloy 로 보낸다 (mgmt-kr1 alloy 주석)
-  internalTrafficPolicy: Local
   volumes:
     extra:
       - name: telos-ca-bundle
         configMap: { name: telos-ca-bundle }
+
+service:
+  # 앱은 같은 노드의 Alloy 로 보낸다 (mgmt-kr1 alloy 주석)
+  internalTrafficPolicy: Local
 
 # 대상 클러스터에는 Prometheus Operator CRD 가 없다
 serviceMonitor:
