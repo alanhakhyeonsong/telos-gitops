@@ -1,0 +1,11 @@
+# 테넌트 team-gopher 바인딩 (design.md §3.13.4). Telos 포털 팀 등록으로 만들었다 (ADR 0032).
+# 팀 전체는 viewer, 첫 team-admin 은 사람별로 준다. 팀 소속은 Keycloak 그룹 tenant-team-gopher 이고 사람을 넣는 일은 운영자가 한다
+apiVersion: iam.telos.io/v1
+kind: PolicyBinding
+metadata: { name: team-gopher }
+tenant: team-gopher
+bindings:
+  - role: viewer
+    subjects: [{ kind: Group, name: tenant-team-gopher }]
+  - role: team-admin
+    subjects: [{ kind: User, name: songs4805 }]
