@@ -16,6 +16,7 @@ telos-gitops/
 ├── bootstrap/root-mgmt.yaml   # 루트 Application. 부트스트랩(Ansible)이 한 번 적용
 ├── projects/                  # AppProject. Application 보다 먼저 (sync-wave -2)
 ├── tenants/<tenant>.yaml      # 테넌트 원본. 파일 하나 = 테넌트 하나 (ADR 0008). deploy.targetClusters 로 배포 대상(mgmt 는 platform 만)
+├── schemas/                   # 테넌트 파일 스키마와 검사기 check-tenants.py (ADR 0032). PR CI·telos-platform make lint·포털 등록이 같은 규칙
 ├── iam/                       # 포털 인가 정책 원본 (charts/telos-portal-policy 가 포털 ConfigMap 으로 넣는다)
 ├── charts/
 │   ├── telos-app/             # 표준 앱 차트 (모든 사용자 앱 공유, OCI 게시, ADR 0014)
