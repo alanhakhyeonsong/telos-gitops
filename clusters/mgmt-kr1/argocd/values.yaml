@@ -4,8 +4,52 @@ global:
     workload: platform
 dex:
   enabled: false            # SSO 는 5단계 Keycloak (ADR 0005)
+# 배포 이벤트 → 포털 (design.md §3.11.3, 계획 portal-observe-mgmt-delivery B2). 테넌트 앱(라벨 telos.io/tenant)만 구독한다.
+# 본문은 Application 이름뿐이고 포털이 Argo CD 를 다시 조회한다. 이벤트가 없어도 포털 주기 조회가 같은 결과를 낸다(지연만 줄인다).
+# 토큰은 ExternalSecret argocd-notifications-secret (manifests/externalsecret-notifications.yaml, OpenBao platform/portal/webhook/gitops-cd)
 notifications:
-  enabled: false            # 포털 연동 시 켠다 (§3.11.3)
+  enabled: true
+  secret:
+    create: false
+  resources:
+    requests: { cpu: 10m, memory: 64Mi }
+    limits: { memory: 128Mi }
+  notifiers:
+    service.webhook.telos-portal: |
+      url: http://portal-api.app-platform-portal-api.svc/hooks/delivery/gitops-cd
+      headers:
+        - name: Authorization
+          value: Bearer $portal-token
+        - name: Content-Type
+          value: application/json
+  templates:
+    template.telos-portal-event: |
+      webhook:
+        telos-portal:
+          method: POST
+          body: |
+            {"application": "{{.app.metadata.name}}"}
+  # DEPLOYED 는 동기화 성공 + Healthy 다. 동기화만 끝나고 Progressing 인 시점의 이벤트는 쓸모가 없어 on-deployed 를 쓴다
+  triggers:
+    trigger.on-deployed: |
+      - description: 동기화 성공 후 Healthy. 리비전마다 한 번
+        oncePer: app.status.sync.revision
+        send: [telos-portal-event]
+        when: app.status.operationState != nil and app.status.operationState.phase in ['Succeeded'] and app.status.health.status == 'Healthy'
+    trigger.on-sync-failed: |
+      - description: 동기화 실패
+        oncePer: app.status.sync.revision
+        send: [telos-portal-event]
+        when: app.status.operationState != nil and app.status.operationState.phase in ['Error', 'Failed']
+    trigger.on-health-degraded: |
+      - description: Degraded
+        oncePer: app.status.sync.revision
+        send: [telos-portal-event]
+        when: app.status.health.status == 'Degraded'
+  subscriptions:
+    - recipients: [telos-portal]
+      selector: telos.io/tenant
+      triggers: [on-deployed, on-sync-failed, on-health-degraded]
 redis:
   resources:
     requests: { cpu: 50m, memory: 64Mi }

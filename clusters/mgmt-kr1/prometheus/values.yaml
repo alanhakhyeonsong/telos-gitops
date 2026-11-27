@@ -27,21 +27,35 @@ alertmanager:
         target_matchers: ['severity = info']
         equal: [cluster, namespace]
       - target_matchers: ['alertname = InfoInhibitor']
+    # 기본 수신처는 포털이다 (계획 portal-observe-mgmt-delivery B3). 포털이 30일 저장하고 앱 상세 관측 탭에 보인다.
+    # Watchdog(늘 울리는 생존 신호)은 null 로 남긴다. 포털이 내려가 있으면 Alertmanager 가 다시 보낸다
     route:
       group_by: [alertname, cluster, namespace]
       group_wait: 30s
       group_interval: 5m
       repeat_interval: 12h
-      receiver: "null"
+      receiver: telos-portal
       routes:
         - receiver: "null"
           matchers: ['alertname = "Watchdog"']
     receivers:
       - name: "null"
+      - name: telos-portal
+        webhook_configs:
+          - url: http://portal-api.app-platform-portal-api.svc/hooks/observe/alertmanager
+            send_resolved: true
+            # 포털 본문 상한(256 KiB) 안에 들게 한 번에 보내는 알림 수를 묶는다
+            max_alerts: 50
+            http_config:
+              authorization:
+                type: Bearer
+                credentials_file: /etc/alertmanager/secrets/alertmanager-portal-hook/token
     templates:
       - /etc/alertmanager/config/*.tmpl
   alertmanagerSpec:
     replicas: 1
+    # 포털 알림 수신 토큰 (manifests/externalsecret-portal-hook.yaml). /etc/alertmanager/secrets/<이름>/ 에 붙는다
+    secrets: [alertmanager-portal-hook]
     retention: 120h
     nodeSelector: { workload: platform }
     resources:

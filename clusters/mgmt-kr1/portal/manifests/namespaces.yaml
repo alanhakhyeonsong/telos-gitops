@@ -34,7 +34,7 @@ spec:
       default: { memory: 512Mi }
       defaultRequest: { cpu: 100m, memory: 256Mi }
 ---
-# 들어오는 길: 같은 네임스페이스, Gateway(envoy), 도구 이벤트 발신(Jenkins, Argo CD)
+# 들어오는 길: 같은 네임스페이스, Gateway(envoy), 도구 이벤트 발신(Jenkins, Argo CD, Alertmanager)
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:
@@ -49,6 +49,8 @@ spec:
     # 도구 이벤트 (POST /hooks/delivery/*, 출처별 토큰): Jenkins 빌드 이벤트, Argo CD notifications
     - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: telos-jenkins } } }]
     - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: telos-argocd } } }]
+    # 알림 수신 (POST /hooks/observe/alertmanager, 출처 토큰 alerting): Alertmanager (계획 portal-observe-mgmt-delivery B3)
+    - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: telos-observability } } }]
 ---
 # 표준 앱 차트 imagePullSecretName (플랫폼 테넌트 레지스트리 pull robot, 스토어 openbao-portal)
 apiVersion: external-secrets.io/v1

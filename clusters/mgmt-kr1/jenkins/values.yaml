@@ -42,6 +42,8 @@ controller:
     - { name: TELOS_OPENBAO_ADDR, value: "http://openbao.telos-openbao.svc:8200" }
     - { name: TELOS_OPENBAO_JWT_MOUNT, value: "jwt-telos-mgmt-kr1" }   # 게시 자격 증명 로그인 (pipeline-library PublishCredentials)
     - { name: TELOS_REGISTRY_HOST, value: "harbor.telos-srep.cloud" }
+    # 포털 빌드 이벤트 (pipeline-library PortalEvents, 계획 portal-observe-mgmt-delivery B2). 토큰은 OpenBao platform/portal/webhook/ci-engine
+    - { name: TELOS_PORTAL_HOOK_URL, value: "http://portal-api.app-platform-portal-api.svc" }
   admin:
     createSecret: false                 # 부트스트랩(Ansible)이 만든 jenkins-admin Secret 을 쓴다
     existingSecret: jenkins-admin
