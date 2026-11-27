@@ -44,6 +44,20 @@ values 검증. 모든 템플릿 맨 위에서 부른다. 스키마(values.schema
 {{- end -}}
 {{- end -}}
 
+{{- /* projected 서비스 계정 토큰 (0.4.0): 다른 마운트·기본 서비스 계정 토큰 경로와 겹치지 않게, 상위 경로 이동 없이 */ -}}
+{{- $tokenPaths := list -}}
+{{- range $v.serviceAccount.projectedTokens -}}
+{{- if not .audience -}}{{- fail "serviceAccount.projectedTokens 항목에는 audience 가 필요합니다" -}}{{- end -}}
+{{- $p := trimSuffix "/" (.mountPath | default "") -}}
+{{- if or (contains ".." $p) (eq $p "") (eq $p "/") -}}{{- fail (printf "serviceAccount.projectedTokens mountPath 가 올바르지 않습니다: %q" .mountPath) -}}{{- end -}}
+{{- $taken := concat (list "/tmp" (trimSuffix "/" $v.config.mountPath) (trimSuffix "/" $v.secrets.mountPath) "/var/run/secrets/kubernetes.io") $tokenPaths -}}
+{{- range $v.config.existing }}{{ $taken = append $taken (trimSuffix "/" .mountPath) }}{{ end -}}
+{{- range $t := $taken -}}
+{{- if or (eq $p $t) (hasPrefix (printf "%s/" $t) $p) (hasPrefix (printf "%s/" $p) $t) -}}{{- fail (printf "serviceAccount.projectedTokens mountPath %q 가 %q 와 겹칩니다" $p $t) -}}{{- end -}}
+{{- end -}}
+{{- $tokenPaths = append $tokenPaths $p -}}
+{{- end -}}
+
 {{- /* 포트: 비루트 컨테이너는 1024 미만 포트를 열 수 없다 */ -}}
 {{- if lt (int $v.containerPort) 1024 -}}{{- fail (printf "containerPort 는 1024 이상이어야 합니다 (비루트 실행): %v" $v.containerPort) -}}{{- end -}}
 {{- if eq (int $v.observability.metrics.port) (int $v.containerPort) -}}{{- fail "observability.metrics.port 가 containerPort 와 같습니다. 메트릭 포트를 분리하세요" -}}{{- end -}}

@@ -164,6 +164,11 @@ security:
 
 serviceAccount:
   automountToken: false
+  # 용도를 가진 projected 서비스 계정 토큰 (0.4.0). audience 가 정해진 짧은 토큰을 파일로 받는다(kubelet 이 회전한다).
+  # automountToken 과 따로 동작한다: API 서버 토큰 없이 OpenBao JWT 로그인(audience openbao)이나 서비스 사이 호출 인증만 줄 수 있다 (design.md §2.3)
+  # 항목: { audience: <aud>, mountPath: <절대 디렉토리>, expirationSeconds: <600 이상, 기본 600> }. 파일은 <mountPath>/token 이다.
+  # mountPath 는 /tmp, config·secrets mountPath, config.existing, 기본 서비스 계정 경로(/var/run/secrets/kubernetes.io), 다른 항목과 겹치면 안 된다
+  projectedTokens: []
 
 podAnnotations: {}
 # telos.io/, app.kubernetes.io/ 접두사는 플랫폼 예약이라 쓸 수 없다

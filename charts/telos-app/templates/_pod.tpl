@@ -198,6 +198,11 @@ spec:
           mountPath: {{ $c.mountPath }}
           readOnly: true
         {{- end }}
+        {{- range $i, $t := $v.serviceAccount.projectedTokens }}
+        - name: projected-token-{{ $i }}
+          mountPath: {{ $t.mountPath }}
+          readOnly: true
+        {{- end }}
   volumes:
     - name: tmp
       emptyDir:
@@ -216,5 +221,15 @@ spec:
     - name: existing-config-{{ $i }}
       configMap:
         name: {{ $c.name }}
+    {{- end }}
+    {{- /* audience 를 정한 서비스 계정 토큰 (0.4.0). kubelet 이 만료 전에 파일을 갈아 끼우므로 앱은 쓸 때마다 다시 읽는다 */}}
+    {{- range $i, $t := $v.serviceAccount.projectedTokens }}
+    - name: projected-token-{{ $i }}
+      projected:
+        sources:
+          - serviceAccountToken:
+              audience: {{ $t.audience | quote }}
+              expirationSeconds: {{ $t.expirationSeconds | default 600 }}
+              path: token
     {{- end }}
 {{- end -}}

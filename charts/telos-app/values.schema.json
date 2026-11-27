@@ -245,7 +245,22 @@
     "serviceAccount": {
       "type": "object",
       "additionalProperties": false,
-      "properties": { "automountToken": { "type": "boolean" } }
+      "properties": {
+        "automountToken": { "type": "boolean" },
+        "projectedTokens": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["audience", "mountPath"],
+            "properties": {
+              "audience": { "type": "string", "minLength": 1 },
+              "mountPath": { "type": "string", "pattern": "^/[A-Za-z0-9_./-]*$" },
+              "expirationSeconds": { "type": "integer", "minimum": 600 }
+            }
+          }
+        }
+      }
     },
     "podAnnotations": { "$ref": "#/definitions/stringMap" },
     "podLabels": { "type": "object", "additionalProperties": { "type": "string" } }
