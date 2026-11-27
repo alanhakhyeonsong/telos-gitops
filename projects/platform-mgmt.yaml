@@ -57,6 +57,9 @@ spec:
       namespace: app-platform-portal-api
     - server: https://kubernetes.default.svc
       namespace: app-platform-portal-web
+    # 클러스터 안 프로비저너 네임스페이스 바탕 (계획 provisioner-in-cluster PI-D5). 앱은 tenant-platform 프로젝트가 배포한다
+    - server: https://kubernetes.default.svc
+      namespace: app-platform-portal-provisioner
     # DNS-01 솔버 전용 네임스페이스 (ADR 0025, clusters/mgmt-kr1/cert-manager-webhook-dnsplus)
     - server: https://kubernetes.default.svc
       namespace: telos-cert-manager-dnsplus

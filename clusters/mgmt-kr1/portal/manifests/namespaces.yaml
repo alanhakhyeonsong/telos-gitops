@@ -138,3 +138,79 @@ spec:
         labels: { telos.io/tenant: platform }
   dataFrom:
     - extract: { key: tenants/platform/container-registry/pull }
+---
+# 클러스터 안 프로비저너 (계획 provisioner-in-cluster PI-D1·D5). portal-api 와 같은 이미지의 별도 워크로드이고 사용자 인입이 없다.
+# purpose 는 portal 로 둔다: 포털 서명 검증 telos-verify-portal(verify.yaml)이 라벨로 이 네임스페이스를 덮는다.
+# public Gateway 리스너도 portal 을 받지만 아래 NetworkPolicy 가 Gateway(envoy) 인입을 열지 않아 라우트를 붙여도 닿지 않는다
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: app-platform-portal-provisioner
+  labels:
+    telos.io/tenant: platform
+    telos.io/purpose: portal
+    telos.io/app: portal-provisioner
+    pod-security.kubernetes.io/enforce: restricted
+---
+# replicas 1, Recreate 라 Pod 가 겹치지 않는다. 한도는 Pod 하나(요청 250m/768Mi, 한도 1536Mi, 앱 values)에 여유 하나
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: app-quota
+  namespace: app-platform-portal-provisioner
+spec:
+  hard:
+    pods: "2"
+    requests.cpu: "1"
+    requests.memory: 2Gi
+    limits.memory: 3Gi
+---
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: app-defaults
+  namespace: app-platform-portal-provisioner
+spec:
+  limits:
+    - type: Container
+      default: { memory: 512Mi }
+      defaultRequest: { cpu: 100m, memory: 256Mi }
+---
+# 들어오는 길: BFF(portal-api)의 내부 API 호출만 (PI-D4). 호출자 인증은 프로비저너가 TokenReview 로 한다(주체 portal-api).
+# Gateway(envoy), 도구 이벤트, 같은 네임스페이스 인입을 열지 않는다. 나가는 길은 제한하지 않는다(portal-api 와 같다):
+# OpenBao(인입 정책 clusters/mgmt-kr1/openbao), Management API, Harbor, Keycloak, GitHub(443), alpha-kr1 API
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-ingress
+  namespace: app-platform-portal-provisioner
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: app-platform-portal-api } }
+          podSelector: { matchLabels: { app.kubernetes.io/name: portal-api } }
+      ports:
+        - { protocol: TCP, port: 8080 }
+---
+# 표준 앱 차트 imagePullSecretName (플랫폼 테넌트 레지스트리 pull robot, 스토어 openbao-portal).
+# 프로비저너 자격 증명은 ESO 로 받지 않는다(eso-platform·eso-portal 은 platform/provisioner/* 를 읽지 못한다). 프로비저너가 직접 OpenBao 에 로그인한다
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: telos-registry-pull
+  namespace: app-platform-portal-provisioner
+  annotations:
+    argocd.argoproj.io/sync-options: SkipDryRunOnMissingResource=true
+spec:
+  refreshInterval: 1h
+  secretStoreRef: { kind: ClusterSecretStore, name: openbao-portal }
+  target:
+    name: telos-registry-pull
+    template:
+      type: kubernetes.io/dockerconfigjson
+      metadata:
+        labels: { telos.io/tenant: platform }
+  dataFrom:
+    - extract: { key: tenants/platform/container-registry/pull }
