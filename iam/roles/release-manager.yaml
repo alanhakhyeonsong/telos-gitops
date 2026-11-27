@@ -1,4 +1,5 @@
 # developer + 승격, Prod 롤백 (Beta·Prod 는 PR 생성까지. 병합은 보호 브랜치 승인자) (2026-11-23 결정)
+# Management(mgmt) 롤백: 플랫폼 테넌트(포털 자신)의 자동 배포 환경이라 즉시 커밋이다. Management 에는 platform 테넌트만 배포된다(프로비저너 검사) (2026-11-27, 백로그 4.2)
 apiVersion: iam.telos.io/v1
 kind: Role
 metadata: { name: release-manager }
@@ -9,4 +10,4 @@ statements:
     resources: ["trn:telos:*:*:app/*"]
   - effect: Allow
     actions: ["deploy:Rollback"]
-    resources: ["trn:telos:prod:*:app/*"]
+    resources: ["trn:telos:prod:*:app/*", "trn:telos:mgmt:*:app/*"]

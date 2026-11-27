@@ -8,7 +8,7 @@
 | `policies/` | `Policy` | 팀이 바인딩에 따로 거는 제한 정책. Deny 를 쓸 수 있다 |
 | `bindings/` | `PolicyBinding` | 파일 하나가 팀 하나(`tenant`). 그 팀 리소스에만 적용되고, 사용자가 Keycloak 팀 그룹 `tenant-<팀>` 에 속해야 적용된다. `tenant` 가 없는 `platform.yaml` 은 운영자 바인딩이다 |
 
-- 리소스 이름 TRN: `trn:telos:<CLUSTER_ID>:<팀>:<종류>/<이름>`. 종류는 `app`, `iam`, `console`, `platform`(팀 자리는 `*`).
+- 리소스 이름 TRN: `trn:telos:<논리 환경>:<팀>:<종류>/<이름>`. 논리 환경은 `mgmt`, `alpha`, `beta`, `prod` 와 `*` 만 쓴다. 클러스터 ID(`alpha-kr1` 등)를 쓰지 않는다 (ADR 0031). 종류는 `app`, `iam`, `console`, `platform`(팀 자리는 `*`).
 - 액션 `제품:동사`. `*:Read` 는 동사가 `Read` 인 것만 맞는다(`runtime:ReadLogs` 는 아니다).
 - 조건 `condition` 은 CEL 이다. 변수 `principal.{username, teams, groups}`, `resource.{cluster, team, type, name}`, `action.{product, verb}`, 결과는 bool.
 - 판정: 다른 팀 리소스는 404, 일치하는 Deny 가 있으면 403, Allow 가 있으면 허용, 둘 다 없으면 403. 조건 평가 오류는 Allow 는 무시하고 Deny 는 적용한다.
