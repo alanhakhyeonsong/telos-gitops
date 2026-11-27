@@ -10,6 +10,7 @@ telos-gitops/
 ├── projects/                  # AppProject (Application 보다 먼저 적용)
 ├── iam/                       # Telos 정책과 바인딩 (설계서 §3.13.4). 비밀값 없음. 포털이 ConfigMap 으로 읽는다
 ├── tenants/                   # 테넌트 원본 (ADR 0008). 파일 하나 = 테넌트 하나. deploy.targetClusters 로 배포 대상을 고른다(mgmt 는 platform 만)
+├── schemas/                   # 테넌트 파일 스키마와 검사기 check-tenants.py (ADR 0032). PR CI·telos-platform make lint·포털 등록이 같은 규칙
 ├── charts/
 │   ├── telos-app/             # 표준 앱 차트. 모든 사용자 앱이 공유 (OCI 로 게시, ADR 0014)
 │   ├── telos-build-namespace/ # 테넌트 빌드 네임스페이스와 Jenkins cloud·폴더 조각 (ApplicationSet 이 사용)

@@ -1,0 +1,32 @@
+# 테넌트 원본 검사 (ADR 0008, ADR 0032). 포털 팀 등록 PR 과 사람 PR 이 같은 검사를 받는다.
+# 검사 내용은 schemas/check-tenants.py 하나가 원본이다(telos-platform make lint 도 같은 스크립트를 부른다).
+# 클러스터·비밀값에 닿지 않는다. 의존 버전은 telos-platform .venv 와 같게 고정한다.
+name: tenants
+
+on:
+  pull_request:
+    paths:
+      - "tenants/**"
+      - "schemas/**"
+      - ".github/workflows/tenants.yml"
+  push:
+    branches: [main]
+    paths:
+      - "tenants/**"
+      - "schemas/**"
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - name: 검사 도구 설치
+        run: |
+          python3 -m venv .venv
+          .venv/bin/pip install --quiet PyYAML==6.0.3 jsonschema==4.26.0
+      - name: 테넌트 스키마·파일 이름·저장소 이름·ID 접두 규칙
+        run: .venv/bin/python schemas/check-tenants.py
