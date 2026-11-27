@@ -22,6 +22,10 @@ spec:
     - repoURL: git@github.com:alanhakhyeonsong/telos-gitops.git
       targetRevision: main
       path: clusters/mgmt-kr1/grafana/manifests
+    # Telos 전용 대시보드 (kustomize configMapGenerator, 폴더 Telos)
+    - repoURL: git@github.com:alanhakhyeonsong/telos-gitops.git
+      targetRevision: main
+      path: clusters/mgmt-kr1/grafana/dashboards
   destination:
     server: https://kubernetes.default.svc
     namespace: telos-observability

@@ -1,0 +1,23 @@
+# Telos 전용 Grafana 대시보드 (계획 ops-dashboards-argocd-hygiene O1-2).
+# JSON 이 원본이다. Grafana 에서 고친 뒤 JSON 내보내기로 이 파일을 바꾼다(uid 는 그대로 둔다).
+# sidecar 가 grafana_dashboard 라벨을 읽고, grafana_folder 주석으로 Telos 폴더에 넣는다 (grafana/values.yaml sidecar)
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: telos-observability
+generatorOptions:
+  disableNameSuffixHash: true
+  labels:
+    grafana_dashboard: "1"
+  annotations:
+    grafana_folder: Telos
+    # 대시보드 JSON 이 커서 client-side apply 의 last-applied 주석 한도(256 KiB)를 넘지 않게 한다
+    argocd.argoproj.io/sync-options: ServerSideApply=true
+configMapGenerator:
+  - name: telos-dashboard-app
+    files: [telos-app.json]
+  - name: telos-dashboard-delivery
+    files: [telos-delivery.json]
+  - name: telos-dashboard-ci
+    files: [telos-ci.json]
+  - name: telos-dashboard-observability
+    files: [telos-observability.json]
