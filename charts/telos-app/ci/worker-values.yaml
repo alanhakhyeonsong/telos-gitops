@@ -1,4 +1,4 @@
-# worker: Service 없는 Deployment. 프로브 하나를 끄는 경우를 함께 본다
+# worker: Service 없는 Deployment. 프로브 하나를 끄는 경우, Recreate, projected 토큰(0.4.0)을 함께 본다
 global: { tenant: team-sample, app: sample-worker, clusterId: alpha }
 image:
   repository: harbor.telos.internal/team-sample/sample-worker
@@ -15,3 +15,9 @@ probes:
 observability:
   otel:
     enabled: false
+# 0.4.0: audience 를 정한 projected 서비스 계정 토큰 (OpenBao JWT 로그인, 서비스 사이 호출). API 서버 토큰은 따로 켠다
+serviceAccount:
+  automountToken: true
+  projectedTokens:
+    - { audience: openbao, mountPath: /var/run/secrets/telos/openbao }
+    - { audience: telos-provisioner, mountPath: /var/run/secrets/telos/provisioner, expirationSeconds: 3600 }

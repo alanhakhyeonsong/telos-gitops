@@ -1,5 +1,6 @@
 # OpenBao API(8200)는 쓰는 주체의 네임스페이스에서만 받는다 (design.md §3.6, §6.1)
 # - ESO(mgmt), Jenkins Controller(게시 자격 증명, ADR 0016), ops Gateway 프록시(alpha ESO·운영자 경로)
+# - 클러스터 안 프로비저너 portal-provisioner (JWT 로그인 jwt-telos-mgmt-kr1/telos-provisioner, 계획 provisioner-in-cluster PI-D2)
 # - Ansible 기반 설정은 kubectl port-forward 로 들어온다 (NetworkPolicy 대상 아님)
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -21,5 +22,9 @@ spec:
             matchLabels: { kubernetes.io/metadata.name: telos-envoy-gateway }
           podSelector:
             matchLabels: { gateway.envoyproxy.io/owning-gateway-name: ops }
+        - namespaceSelector:
+            matchLabels: { kubernetes.io/metadata.name: app-platform-portal-provisioner }
+          podSelector:
+            matchLabels: { app.kubernetes.io/name: portal-provisioner }
       ports:
         - { protocol: TCP, port: 8200 }

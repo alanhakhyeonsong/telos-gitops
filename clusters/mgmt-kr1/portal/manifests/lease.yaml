@@ -1,0 +1,25 @@
+# 적용 잠금 Lease telos-provisioner-apply 권한 (계획 provisioner-in-cluster, 핵심 비즈니스 로직 4~6, PI-D5).
+# 클러스터 안 프로비저너와 로컬 make provision 이 같은 Lease 를 잡아 동시 적용을 막는다(보유자 pod:<Pod 이름>, local:<사용자>).
+# 네임스페이스 안 Role 이라 다른 네임스페이스로 넓어지지 않는다. create 는 resourceNames 로 좁힐 수 없어 규칙을 나눈다.
+# 이 Role 을 Ansible(provisioner_kubernetes_identity)이 갖는 안도 있다. 두 곳에 같은 이름으로 두지 않는다.
+# 로컬 SA(telos-portal/telos-provisioner)의 쓰기는 VAP telos-provisioner-scope 도 통과해야 한다(Ansible 쪽 조건)
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: telos-provisioner-lease
+  namespace: app-platform-portal-provisioner
+rules:
+  - { apiGroups: [coordination.k8s.io], resources: [leases], verbs: [create] }
+  - { apiGroups: [coordination.k8s.io], resources: [leases], resourceNames: [telos-provisioner-apply], verbs: [get, update] }
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: telos-provisioner-lease
+  namespace: app-platform-portal-provisioner
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: Role, name: telos-provisioner-lease }
+subjects:
+  # 클러스터 안 프로비저너 (apps/portal-provisioner, 표준 앱 차트가 만드는 SA)
+  - { kind: ServiceAccount, name: portal-provisioner, namespace: app-platform-portal-provisioner }
+  # 로컬 make provision (운영자 kubeconfig 의 프로비저너 SA 토큰, Ansible 소유)
+  - { kind: ServiceAccount, name: telos-provisioner, namespace: telos-portal }
