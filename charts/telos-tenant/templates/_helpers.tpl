@@ -14,3 +14,11 @@
 {{- end }}
 {{- toJson $out }}
 {{- end }}
+
+{{- /*
+CI 배포 환경: 이 프로필이 아는 배포 대상의 첫 항목 (프로비저너 telos-build-sources DEPLOY_ENV 와 같은 규칙).
+앱 Application 라벨 telos.io/deploy-env 로 포털에 알린다(포털은 카탈로그를 직접 읽지 않는다, 계획 portal-observe-mgmt-delivery A1)
+*/}}
+{{- define "telos-tenant.ciCluster" -}}
+{{- include "telos-tenant.targetClusters" . | fromJsonArray | first }}
+{{- end }}

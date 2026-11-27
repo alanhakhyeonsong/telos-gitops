@@ -33,6 +33,9 @@ spec:
         telos.io/tenant: __TENANT__
         telos.io/app: "{{ index .path.segments 1 }}"
         telos.io/cluster-id: "{{ .clusterId }}"
+        # 테넌트의 CI 배포 환경(프로비저너 DEPLOY_ENV 와 같은 규칙)이면 true. 포털이 빌드 기록 대상, 롤백 방식(즉시 커밋 또는 PR)을 이 값으로 정한다.
+        # app.yaml 의 autoDeploy(CI 가 커밋할지 여부)와는 다른 값이다
+        telos.io/deploy-env: '{{ if eq .clusterId "__CI_CLUSTER__" }}true{{ else }}false{{ end }}'
     spec:
       project: tenant-__TENANT__
       sources:
