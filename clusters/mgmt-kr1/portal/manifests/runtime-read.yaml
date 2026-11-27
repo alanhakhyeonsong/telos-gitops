@@ -1,0 +1,42 @@
+# 포털 런타임 조회: Management 자신 (백로그 4.3, 계획 portal-observe-mgmt-delivery A3).
+# portal-api 는 Pod 서비스 계정(app-platform-portal-api/portal-api, 차트 serviceAccount.automountToken: true)으로
+# platform 테넌트 앱 네임스페이스만 읽는다. 대상 클러스터 조회 SA(telos-portal-runtime)와 같은 범위다: Secret·ConfigMap·exec 없음.
+# ClusterRole·ClusterRoleBinding 을 쓰지 않고 네임스페이스마다 Role 과 RoleBinding 을 둔다(다른 네임스페이스로 넓어지지 않게).
+# platform 테넌트에 앱을 더하면 그 네임스페이스도 여기에 더한다
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: telos-portal-runtime-read
+  namespace: app-platform-portal-api
+rules:
+  - { apiGroups: [""], resources: [pods, pods/log, events], verbs: [get, list, watch] }
+  - { apiGroups: [events.k8s.io], resources: [events], verbs: [get, list, watch] }
+  - { apiGroups: [apps], resources: [deployments, replicasets], verbs: [get, list, watch] }
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: telos-portal-runtime-read
+  namespace: app-platform-portal-api
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: Role, name: telos-portal-runtime-read }
+subjects:
+  - { kind: ServiceAccount, name: portal-api, namespace: app-platform-portal-api }
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: telos-portal-runtime-read
+  namespace: app-platform-portal-web
+rules:
+  - { apiGroups: [""], resources: [pods, pods/log, events], verbs: [get, list, watch] }
+  - { apiGroups: [events.k8s.io], resources: [events], verbs: [get, list, watch] }
+  - { apiGroups: [apps], resources: [deployments, replicasets], verbs: [get, list, watch] }
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: telos-portal-runtime-read
+  namespace: app-platform-portal-web
+roleRef: { apiGroup: rbac.authorization.k8s.io, kind: Role, name: telos-portal-runtime-read }
+subjects:
+  - { kind: ServiceAccount, name: portal-api, namespace: app-platform-portal-api }
