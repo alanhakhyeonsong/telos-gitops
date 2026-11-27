@@ -1,0 +1,20 @@
+# 관측 저장소 인입 제한 (계획 portal-observe-mgmt-delivery M5). 지표·로그·트레이스·알림 저장소는 인증이 없어 범위 라벨이 붙지 않은
+# 질의를 받으면 모든 팀의 데이터가 보인다. 그래서 들어오는 길을 아래로만 연다:
+#   - 같은 네임스페이스: Grafana(운영자), Alloy(수집), Prometheus·Alertmanager 사이
+#   - telos-envoy-gateway: 대상 클러스터 수집 경로(ingest.ops), 운영 UI(grafana.ops 는 Grafana 로 간다)
+#   - app-platform-portal-api: 포털 관측 조회(범위 라벨을 포털이 붙인다), 알림 웹훅은 반대 방향이라 무관
+# Alloy(OTLP 4317·4318)는 Management 의 모든 앱이 보내므로 이 정책에 넣지 않는다. 노드에서 오는 kubelet 프로브는 Calico 가 막지 않는다.
+# 빌드 Pod(telos-build-*)처럼 사용자 코드가 도는 네임스페이스는 저장소에 닿지 못한다
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: observability-backends-ingress
+spec:
+  podSelector:
+    matchExpressions:
+      - { key: app.kubernetes.io/name, operator: In, values: [prometheus, loki, tempo, alertmanager] }
+  policyTypes: [Ingress]
+  ingress:
+    - from: [{ podSelector: {} }]
+    - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: telos-envoy-gateway } } }]
+    - from: [{ namespaceSelector: { matchLabels: { kubernetes.io/metadata.name: app-platform-portal-api } } }]

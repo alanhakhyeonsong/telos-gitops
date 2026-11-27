@@ -20,7 +20,7 @@ spec:
     - repoURL: git@github.com:alanhakhyeonsong/telos-gitops.git
       targetRevision: main
       ref: values
-    # Alertmanager → 포털 알림 수신 토큰 ExternalSecret (계획 portal-observe-mgmt-delivery B3)
+    # Alertmanager → 포털 알림 수신 토큰 ExternalSecret(B3), 관측 저장소 인입 제한 NetworkPolicy(M5) (계획 portal-observe-mgmt-delivery)
     - repoURL: git@github.com:alanhakhyeonsong/telos-gitops.git
       targetRevision: main
       path: clusters/mgmt-kr1/prometheus/manifests

@@ -29,21 +29,23 @@ notifications:
           method: POST
           body: |
             {"application": "{{.app.metadata.name}}"}
-  # DEPLOYED 는 동기화 성공 + Healthy 다. 동기화만 끝나고 Progressing 인 시점의 이벤트는 쓸모가 없어 on-deployed 를 쓴다
+  # DEPLOYED 는 동기화 성공 + Healthy 다. 동기화만 끝나고 Progressing 인 시점의 이벤트는 쓸모가 없어 on-deployed 를 쓴다.
+  # 한 번만 보내는 기준은 동기화 작업 끝 시각이다. 다중 소스 Application 은 sync.revision 이 비어(sync.revisions 만 있다)
+  # 그것을 기준으로 두면 처음 한 번 뒤로 보내지 않는다 (2026-11-27 실측: revision <nil>, already sent)
   triggers:
     trigger.on-deployed: |
       - description: 동기화 성공 후 Healthy. 리비전마다 한 번
-        oncePer: app.status.sync.revision
+        oncePer: app.status.operationState?.finishedAt
         send: [telos-portal-event]
         when: app.status.operationState != nil and app.status.operationState.phase in ['Succeeded'] and app.status.health.status == 'Healthy'
     trigger.on-sync-failed: |
       - description: 동기화 실패
-        oncePer: app.status.sync.revision
+        oncePer: app.status.operationState?.finishedAt
         send: [telos-portal-event]
         when: app.status.operationState != nil and app.status.operationState.phase in ['Error', 'Failed']
     trigger.on-health-degraded: |
       - description: Degraded
-        oncePer: app.status.sync.revision
+        oncePer: app.status.operationState?.finishedAt
         send: [telos-portal-event]
         when: app.status.health.status == 'Degraded'
   subscriptions:
