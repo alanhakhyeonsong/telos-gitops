@@ -9,6 +9,8 @@ dex:
 # 토큰은 ExternalSecret argocd-notifications-secret (manifests/externalsecret-notifications.yaml, OpenBao platform/portal/webhook/gitops-cd)
 notifications:
   enabled: true
+  # 알림 템플릿의 {{.context.argocdUrl}} (차트 기본 https://argocd.example.com, 2026-11-27 실측으로 고침)
+  argocdUrl: https://argocd.ops.telos-srep.cloud
   secret:
     create: false
   resources:

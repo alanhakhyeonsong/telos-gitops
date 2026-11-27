@@ -31,4 +31,8 @@ spec:
     - { group: monitoring.coreos.com, kind: PodMonitor }
   orphanedResources:
     warn: true
+    # 프로비저너가 앱 네임스페이스에 두는 레지스트리 pull 자격 증명과 그 Secret (ADR 0011, 2026-11-27 실측)
+    ignore:
+      - { kind: Secret }
+      - { group: external-secrets.io, kind: ExternalSecret, name: telos-registry-pull }
 {{- end }}
