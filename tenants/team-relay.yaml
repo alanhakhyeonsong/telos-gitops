@@ -1,0 +1,14 @@
+# 테넌트 원본 (design.md §3.15, ADR 0008). Telos 포털 팀 등록으로 만들었다 (ADR 0032). 형식은 schemas/tenant.schema.json 이다.
+# ApplicationSet build-namespaces 가 읽어 telos-build-<id> 네임스페이스를 만든다.
+id: team-relay  # RFC 1123 라벨, 바꾸지 않는다
+displayName: "대조 릴레이 시험 팀"
+build:
+  # 빌드 쿼터 프리셋 small (포털 설정 telos.portal.tenant-registration.quota-presets)
+  quota:
+    pods: "2"
+    requestsCpu: "2"
+    requestsMemory: 3Gi
+    limitsMemory: 5Gi
+# 배포 대상 CLUSTER_ID. 소비자(프로비저너, telos-tenant ApplicationSet)는 자기 프로필이 아는 것만 쓴다
+deploy:
+  targetClusters: [alpha-kr1]
