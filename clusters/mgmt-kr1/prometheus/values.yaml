@@ -254,3 +254,24 @@ additionalPrometheusRulesMap:
             labels: { severity: warning, telos_scope: platform }
             annotations:
               summary: "인증서 {{ $labels.namespace }}/{{ $labels.name }} 가 30분 넘게 Ready 아님"
+          # 대상 클러스터 애드온 드리프트 (계획 infra-solver-backup-drift D, ADR 0034). CronJob telos-drift/telos-addon-drift(15분, 제한 5분)는
+          # 드리프트를 찾거나 점검에 실패하면 Job 이 실패한다. "마지막 성공이 20분(15+5)보다 오래됨" 으로 판정한다:
+          # 드리프트가 남아 있는 동안 계속 참이라 실행 중에 꺼졌다 켜지지 않고, 점검이 멈춘 경우(suspend, 예약 누락)도 잡는다.
+          # 한 번도 성공하지 못했으면 CronJob 생성 시각 기준. 상세(오브젝트·관리자·필드 이름)는 Loki {namespace="telos-drift"}
+          - alert: TelosAddonDrift
+            expr: |
+              (time() - kube_cronjob_status_last_successful_time{namespace="telos-drift", cronjob="telos-addon-drift"} > 1200)
+              or
+              ((time() - kube_cronjob_created{namespace="telos-drift", cronjob="telos-addon-drift"} > 1200)
+                unless kube_cronjob_status_last_successful_time{namespace="telos-drift", cronjob="telos-addon-drift"})
+            for: 1m
+            labels: { severity: warning, telos_scope: platform }
+            annotations:
+              summary: "{{ $labels.cluster }} 플랫폼 애드온 드리프트 또는 점검 실패·정지 (최근 20분 성공 없음, Loki {namespace=\"telos-drift\"} 확인)"
+          # 점검 CronJob 자체가 없다 (지워졌거나 kube-state-metrics 가 보내지 않음). 대상 클러스터는 지금 alpha-kr1 하나다
+          - alert: TelosAddonDriftCheckMissing
+            expr: absent(kube_cronjob_created{cluster="alpha-kr1", namespace="telos-drift", cronjob="telos-addon-drift"})
+            for: 30m
+            labels: { severity: warning, telos_scope: platform }
+            annotations:
+              summary: "alpha-kr1 애드온 드리프트 점검 CronJob 지표가 30분 넘게 없음 (make configure 로 다시 만든다)"

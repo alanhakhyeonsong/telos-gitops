@@ -44,6 +44,9 @@ controller:
     - { name: TELOS_REGISTRY_HOST, value: "harbor.telos-srep.cloud" }
     # 포털 빌드 이벤트 (pipeline-library PortalEvents, 계획 portal-observe-mgmt-delivery B2). 토큰은 OpenBao platform/portal/webhook/ci-engine
     - { name: TELOS_PORTAL_HOOK_URL, value: "http://portal-api.app-platform-portal-api.svc" }
+    # 미러 대상 (pipeline-library PublishCredentials.mirrorTarget, 계획 infra-solver-backup-drift S, ADR 0025). "<app>=ghcr.io/<owner>/<repository>" 쉼표 목록.
+    # 플랫폼 테넌트 앱만 쓸 수 있다. 부트스트랩이 Harbor 보다 먼저 받는 솔버 이미지를 GHCR 에 둔다. 토큰은 OpenBao platform/container-registry/ghcr-mirror
+    - { name: TELOS_MIRROR_TARGETS, value: "cert-manager-webhook-dnsplus=ghcr.io/alanhakhyeonsong/telos-cert-manager-webhook-dnsplus" }
   admin:
     createSecret: false                 # 부트스트랩(Ansible)이 만든 jenkins-admin Secret 을 쓴다
     existingSecret: jenkins-admin
