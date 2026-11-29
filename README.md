@@ -72,3 +72,7 @@ telos-gitops-<tenant>/
 ## 상태
 
 Management 플랫폼 도구, 사용자 앱 배포 경로(테넌트 저장소, ApplicationSet, 대상 클러스터 등록), 프로비저너가 만드는 팀·앱 단위 설정, Telos 포털(`clusters/<mgmt>/portal` + `telos-gitops-platform`)이 이 저장소로 운영된다. Argo CD 는 Management 자기 클러스터(in-cluster)를 클러스터 ID 이름(`mgmt-kr1`, 로컬 `mgmt`)으로도 등록해 플랫폼 테넌트 앱의 destination 으로 쓴다.
+
+## 라이선스
+
+[Apache License 2.0](LICENSE). Copyright 2026 HakHyeon Song.

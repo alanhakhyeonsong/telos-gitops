@@ -1,0 +1,11 @@
+# gitleaks 오탐 예외. 실제 비밀값이 아닌 항목만 둔다.
+# clusters/mgmt-kr1/jenkins/values.yaml: 버전 문자열·시험용 고정값
+# clusters/mgmt/jenkins/values.yaml: 버전 문자열·시험용 고정값
+e7eeb88345dd713d180e1ba74769c87be21d4c0f:clusters/mgmt-kr1/jenkins/values.yaml:generic-api-key:54
+e7eeb88345dd713d180e1ba74769c87be21d4c0f:clusters/mgmt-kr1/jenkins/values.yaml:generic-api-key:68
+45bdb14ee7ef29a6296244e35b3b8b1641bd3ee9:clusters/mgmt/jenkins/values.yaml:generic-api-key:26
+45bdb14ee7ef29a6296244e35b3b8b1641bd3ee9:clusters/mgmt/jenkins/values.yaml:generic-api-key:40
+clusters/mgmt-kr1/jenkins/values.yaml:generic-api-key:54
+clusters/mgmt-kr1/jenkins/values.yaml:generic-api-key:68
+clusters/mgmt/jenkins/values.yaml:generic-api-key:26
+clusters/mgmt/jenkins/values.yaml:generic-api-key:40
