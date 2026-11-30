@@ -1,4 +1,4 @@
-# 점진 → 롤링 전환 1단계 (0.5.0): Rollout 만 남고 보조 Service·트래픽 라우팅·미리보기는 없다
+# 점진 → 롤링 전환 1단계 (0.5.0, 0.6.0 부터 <app>-canary·두 backendRef HTTPRoute 는 남는다): Rollout 은 Service·트래픽 라우팅을 참조하지 않고 미리보기는 없다
 global: { tenant: team-sample, app: sample-app, clusterId: alpha, appsDomain: apps.telos.internal }
 image:
   repository: harbor.telos.internal/team-sample/sample-app

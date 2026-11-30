@@ -17,14 +17,38 @@ spec:
       targetPort: http
       protocol: TCP
 {{- end }}
-{{- if or (include "telos-app.isCanary" .) (include "telos-app.isBlueGreen" .) }}
+{{- if include "telos-app.hasCanaryService" . }}
 ---
-# 점진 배포 보조 Service (ADR 0035). 카나리는 <app>-canary, 블루그린은 <app>-preview.
+# 카나리 Service (ADR 0035). route.enabled 면 전략과 무관하게 늘 만든다 (0.6.0, 실측 16: HTTPRoute 모양을 전략마다 같게 둔다).
+# selector 는 <app> 과 같은 stable selector 다. 카나리(Rollouts 가 참조)일 때만 Rollouts 가 rollouts-pod-template-hash 를 더해 새 버전 Pod 로 좁힌다.
+# 롤링·블루그린·detach 에서는 <app> 과 같은 Pod 를 가리키지만 HTTPRoute weight 가 0 이라 트래픽을 받지 않는다.
+# Rollouts 가 더한 해시는 Argo CD 가 차이로 보지 않는다 (Git 에 없는 map 키, 실측 5). 카나리 → 롤링(detach)에서 Rollouts 가 참조를 놓을 때 거둘 것으로 본다
+# (<app> 은 실측 9 에서 확인, <app>-canary 는 라이브 미검증). 남더라도 Argo CD 클라이언트측 apply 는 last-applied 에 없는 키를 지우지 않아
+# 이전 Rollout Pod 해시를 가리킨 채 엔드포인트가 없다. weight 0 이라 트래픽 영향은 없고, 다시 카나리로 바꾸면 Rollouts 가 해시를 고쳐 쓴다
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "telos-app.fullname" . }}-canary
+  labels:
+    {{- include "telos-app.labels" . | nindent 4 }}
+spec:
+  type: ClusterIP
+  selector:
+    {{- include "telos-app.selectorLabels" . | nindent 4 }}
+  ports:
+    - name: http
+      port: {{ .Values.service.port }}
+      targetPort: http
+      protocol: TCP
+{{- end }}
+{{- if include "telos-app.isBlueGreen" . }}
+---
+# 블루그린 미리보기 Service (ADR 0035).
 # selector 의 rollouts-pod-template-hash 는 Rollouts 가 넣고 Argo CD 는 차이로 보지 않는다 (Git 에 없는 map 키, 실측 5)
 apiVersion: v1
 kind: Service
 metadata:
-  name: {{ include "telos-app.fullname" . }}-{{ if include "telos-app.isCanary" . }}canary{{ else }}preview{{ end }}
+  name: {{ include "telos-app.fullname" . }}-preview
   labels:
     {{- include "telos-app.labels" . | nindent 4 }}
 spec:
