@@ -12,6 +12,7 @@
 | gateway | telos-gitops `charts/telos-gateway` (0.4.0 이상) | telos-gateway (GatewayClass, EnvoyProxy `gatewayclass`, ClientTrafficPolicy `public-proxy-protocol`) |
 | external-secrets | external-secrets/external-secrets 2.14.0 | telos-external-secrets (테넌트별 ClusterSecretStore `openbao-<tenant>`, 인증서용 `openbao-gateway`) |
 | kyverno | kyverno/kyverno 3.9.2 (Kyverno v1.19.2) | telos-kyverno (테넌트별 ImageValidatingPolicy `telos-verify-<tenant>`, 이미지 출처 ValidatingAdmissionPolicy `telos-tenant-image-source`) |
+| argo-rollouts | argo/argo-rollouts 2.43.12 (Argo Rollouts v1.10.2) + Gateway API 플러그인 v0.18.0 (sha256 고정) | telos-argo-rollouts (역할 `progressive-delivery`, ADR 0035. 클러스터 범위, 대시보드 끔) |
 
 - Gateway `public` 과 테넌트 리스너는 프로비저너가 만든다. 리스너 인증서 Secret `public-<tenant>-tls` 는 프로비저너가 만든 ExternalSecret 이 OpenBao `kv/clusters/alpha-kr1/tls/public-<tenant>` 에서 가져온다. 원본은 mgmt-kr1 의 Certificate·PushSecret(telos-tenant 차트 `tenantTls`)이다 (N6 계약 D2).
 - NHN LB 설정(FIP, LB 이름, PROXY 프로토콜)은 GatewayClass `parametersRef` 의 EnvoyProxy `gatewayclass` 에 있다 (D4).

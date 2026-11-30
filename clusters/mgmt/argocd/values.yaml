@@ -54,7 +54,7 @@ configs:
       clientSecret: $argocd-oidc:clientSecret
       requestedScopes: ["openid", "profile", "email", "groups"]
       enablePKCEAuthentication: true
-      # 포털 조회 계정(Keycloak 서비스 계정 telos-portal-cd-read, 5-5)의 Bearer 토큰 aud. 사람 로그인은 clientID(argocd)
+      # 포털 조회·액션 계정(Keycloak 서비스 계정 telos-portal-cd-read·cd-action, 5-5·ADR 0035)의 Bearer 토큰 aud. 사람 로그인은 clientID(argocd)
       allowedAudiences: ["argocd", "argocd-api"]
   # 운영자 그룹 매핑 (reviews/tool-access-model.md §4.1). 매핑 없는 사용자(개발자 포함)는 권한 없음
   rbac:
@@ -71,5 +71,12 @@ configs:
       p, role:telos-portal-read, applications, get, */*, allow
       p, role:telos-portal-read, projects, get, *, allow
       g, telos-portal-cd-read, role:telos-portal-read
+      # 포털 액션 계정 (ADR 0035, design.md §4.5): 점진 배포 진행·전환·중단만. 테넌트 프로젝트 앱만이고 플랫폼 앱(platform-mgmt)은 없다.
+      # sync·update·delete·다른 액션(restart 등)은 주지 않는다. 원하는 상태(이미지)는 Git 이고 액션은 트래픽만 옮긴다
+      p, role:telos-portal-action, applications, get, tenant-*/*, allow
+      p, role:telos-portal-action, applications, action/argoproj.io/Rollout/resume, tenant-*/*, allow
+      p, role:telos-portal-action, applications, action/argoproj.io/Rollout/promote-full, tenant-*/*, allow
+      p, role:telos-portal-action, applications, action/argoproj.io/Rollout/abort, tenant-*/*, allow
+      g, telos-portal-cd-action, role:telos-portal-action
   params:
     server.insecure: true   # TLS 는 앞단 Gateway 가 종단한다 (외부 노출 결정 후). 지금은 port-forward 전용

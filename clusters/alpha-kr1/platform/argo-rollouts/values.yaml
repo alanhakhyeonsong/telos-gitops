@@ -1,0 +1,21 @@
+# Argo Rollouts (점진 배포, ADR 0035, design.md §4.5). Argo CD 가 아니라 telos-platform `make configure`(target_platform_addons)가 적용한다.
+# 차트 버전과 Gateway API 플러그인(주소·sha256)은 telos-platform ansible/roles/target_platform_addons/defaults/main.yml 한 곳에 둔다.
+# 클러스터 범위 설치: 테넌트 앱 네임스페이스가 늘어나도 따로 묶지 않는다. 차트 ClusterRole 이 Rollout·ReplicaSet·Service·HTTPRoute 를 다룬다
+clusterInstall: true
+# 기본 admin·edit·view 역할에 Rollout 권한을 합치지 않는다 (테넌트에게 클러스터 RBAC 를 주지 않는다)
+createClusterAggregateRoles: false
+# helm uninstall 때 CRD 를 남긴다 (실수로 지워도 Rollout 오브젝트가 사라지지 않게)
+keepCRDs: true
+dashboard:
+  enabled: false
+notifications:
+  secret:
+    create: false
+controller:
+  replicas: 1
+  # 노드 1대(2 vCPU, 4 GB). 2026-11-30 mgmt-kr1 임시 환경에서 Rollout 3개를 다루며 약 40Mi
+  resources:
+    requests: { cpu: 20m, memory: 64Mi }
+    limits: { memory: 256Mi }
+  metrics:
+    enabled: true

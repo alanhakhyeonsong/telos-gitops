@@ -47,6 +47,8 @@ spec:
             ignoreMissingValueFiles: true
             valueFiles:
               - "$values/apps/{{ index .path.segments 1 }}/values.yaml"
+              # 포털이 쓰는 배포 전략 (ADR 0035, design.md §4.5). 사람 파일(values.yaml) 다음, 환경 파일 앞이라 환경별로 덮을 수 있다
+              - "$values/apps/{{ index .path.segments 1 }}/values-strategy.yaml"
               - "$values/apps/{{ index .path.segments 1 }}/envs/{{ .clusterId }}/values.yaml"
               - "$values/apps/{{ index .path.segments 1 }}/envs/{{ .clusterId }}/values-image.yaml"
             # 플랫폼 주입 값 (테넌트가 덮어쓸 수 없다, ADR 0014)
@@ -73,3 +75,22 @@ spec:
         # 네임스페이스는 플랫폼이 만든다 (라벨, pull secret, 쿼터, NetworkPolicy). CreateNamespace 를 쓰지 않는다
         syncOptions:
           - PruneLast=true
+  # 점진 배포 GitOps 예외 (ADR 0035 실측 1~4). 카나리는 Rollouts 플러그인이 HTTPRoute weight 를 바꾼다.
+  # ① weight 무시 ② 동기화도 live weight 유지 ③ 차트가 HTTPRoute 기본값(group, kind, matches, weight)을 명시. 셋 중 하나라도 빠지면 비율이 조용히 깨진다.
+  # ③ 은 telos-app 0.5.0 부터라 그 버전 이상을 쓰는 앱에만 건다: 0.4.0 앱에 ② 를 걸면 live 기본값이 last-applied 에 들어가 OutOfSync 가 계속된다.
+  # RespectIgnoreDifferences 는 Application 전체 옵션이다. 여기 ignoreDifferences 를 더하면 그 필드도 "live 값 유지" 로 동작한다
+  # 패치는 syncPolicy 의 automated·retry 를 보존하고 syncOptions 목록은 통째로 바꾼다(2026-11-30 실측). 위 syncOptions 를 바꾸면 여기도 같이 바꾼다
+  # semverCompare 는 문자열이 아니라 버전으로 비교한다(0.10.0 >= 0.5.0, 실측)
+  templatePatch: |
+    {{- if semverCompare ">=0.5.0" .chart.version }}
+    spec:
+      ignoreDifferences:
+        - group: gateway.networking.k8s.io
+          kind: HTTPRoute
+          jqPathExpressions:
+            - .spec.rules[].backendRefs[].weight
+      syncPolicy:
+        syncOptions:
+          - PruneLast=true
+          - RespectIgnoreDifferences=true
+    {{- end }}
