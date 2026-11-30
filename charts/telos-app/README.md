@@ -8,11 +8,25 @@
 
 | 값 | 만드는 리소스 | 비고 |
 |---|---|---|
-| `service` (기본) | Deployment, Service, ServiceAccount, (선택) HTTPRoute, HPA, PDB, PodMonitor | HTTP 요청을 받는 앱 |
+| `service` (기본) | Deployment(점진 배포면 Rollout), Service, ServiceAccount, (선택) HTTPRoute, HPA, PDB, PodMonitor | HTTP 요청을 받는 앱 |
 | `worker` | Deployment, ServiceAccount, (선택) HPA, PDB, PodMonitor | Service 없음. 큐 소비자 등. 프로브는 기본으로 켜져 있고 항목별로 끈다 |
 | `cronjob` | CronJob, ServiceAccount | `workload.cronjob.schedule` 필수. `concurrencyPolicy: Forbid` 기본. 프로브, preStop, HPA, PDB 없음 |
 
 일회성 Job, Helm 훅(마이그레이션 등)은 이 차트 범위 밖이다.
+
+## 배포 전략 (`workload.strategy`, 0.5.0)
+
+| 값 | 만드는 리소스 | 비고 |
+|---|---|---|
+| `RollingUpdate` (기본) | Deployment (maxSurge 25%, maxUnavailable 0) | |
+| `Recreate` | Deployment | 이전 Pod 를 모두 내린 뒤 새로 띄운다 |
+| `Canary` | Rollout, Service `<app>`(stable)·`<app>-canary`, HTTPRoute 두 backendRef | `service` 만. `route.enabled` 면 Gateway API 플러그인이 weight 로 나누고, 아니면 Pod 수로 나눈다 |
+| `BlueGreen` | Rollout, Service `<app>`(active)·`<app>-preview`, 미리보기 HTTPRoute `<app>-preview.<tenant>.<appsDomain>` | `service` 만. 전환 동안 Pod 가 두 배다 |
+
+- 세부 값은 `workload.progressive` 다. `preset`(카나리 단계: `standard` 20%·50%, `fast` 50%), `manualGate`(true 면 정지마다 포털 진행·전환을 기다린다, false 면 카나리 2분 뒤 자동·블루그린 자동 전환), `detach`(점진 → 롤링 전환 1단계, 포털이 쓴다).
+- 보통 사람이 아니라 Telos 포털이 테넌트 저장소 `apps/<app>/values-strategy.yaml` 에 쓴다. 진행·전환·중단도 포털에서 한다 (telos-platform ADR 0035, design.md §4.5).
+- 롤링 → 점진은 값 하나로 바꾼다. 점진 → 롤링은 `detach: true` 를 먼저 거쳐야 한다(한 번에 바꾸면 Rollouts 가 Service selector 에 넣은 해시가 남아 약 2초 끊긴다).
+- HTTPRoute 는 API 서버 기본값(`parentRefs` group·kind, `backendRefs` group·kind·weight)을 모두 적는다. 테넌트 ApplicationSet 은 이 차트 0.5.0 이상 앱에만 HTTPRoute weight 를 비교에서 빼고 OutOfSync 리소스만 적용한다.
 
 ConfigMap 과 ExternalSecret 은 `config.*`, `secrets.*` 에 값이 있을 때만 만든다. `config.existing`(0.2.0)은 같은 네임스페이스에 이미 있는 ConfigMap 을 읽기 전용으로 붙인다(차트 밖에서 만든 설정, 예: 포털 인가 정책). 마운트 경로는 `/tmp`·`config.mountPath`·`secrets.mountPath` 와 겹칠 수 없다. `serviceAccount.projectedTokens`(0.4.0)는 audience 를 정한 서비스 계정 토큰을 `<mountPath>/token` 에 넣는다(kubelet 이 회전, 기본 600초). API 서버 토큰(`serviceAccount.automountToken`)과 따로 켜며, 클러스터 워크로드의 OpenBao JWT 로그인(audience `openbao`, design.md §2.3)이나 서비스 사이 호출 인증에 쓴다. 마운트 경로는 위 경로들, `config.existing`, 기본 서비스 계정 경로(`/var/run/secrets/kubernetes.io`), 다른 항목과 겹칠 수 없다. PDB 는 유효 복제 수(HPA 를 쓰면 `minReplicas`)가 2 이상일 때만 만든다.
 

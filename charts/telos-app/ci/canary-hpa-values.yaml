@@ -1,0 +1,15 @@
+# 카나리 + HPA (0.5.0): Rollout(Gateway API 플러그인) + stable·canary Service + 두 backendRef HTTPRoute, HPA 는 Rollout 을 본다
+global: { tenant: team-sample, app: sample-app, clusterId: alpha, appsDomain: apps.telos.internal }
+image:
+  repository: harbor.telos.internal/team-sample/sample-app
+  tag: alpha-main-20261116143547
+  digest: sha256:4f0c1e2b3a4d5e6f708192a3b4c5d6e7f8091a2b3c4d5e6f708192a3b4c5d6e7
+workload:
+  strategy: Canary
+  progressive: { preset: fast, manualGate: false }
+route:
+  enabled: true
+autoscaling:
+  enabled: true
+  minReplicas: 2
+  maxReplicas: 4

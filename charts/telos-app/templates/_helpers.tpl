@@ -47,8 +47,52 @@ telos.io/app: {{ .Values.global.app }}
 {{- end -}}
 {{- end -}}
 
-{{- define "telos-app.isDeployment" -}}
+{{/* 상시 실행 워크로드(service, worker). Deployment 또는 Rollout 이다 */}}
+{{- define "telos-app.isLongRunning" -}}
 {{- if has .Values.workload.type (list "service" "worker") -}}true{{- end -}}
+{{- end -}}
+
+{{/* 점진 배포(블루그린·카나리)면 Rollout, 아니면 Deployment (0.5.0, ADR 0035) */}}
+{{- define "telos-app.isProgressive" -}}
+{{- if has .Values.workload.strategy (list "BlueGreen" "Canary") -}}true{{- end -}}
+{{- end -}}
+
+{{- define "telos-app.isDeployment" -}}
+{{- if and (include "telos-app.isLongRunning" .) (not (include "telos-app.isProgressive" .)) -}}true{{- end -}}
+{{- end -}}
+
+{{- define "telos-app.isRollout" -}}
+{{- if and (include "telos-app.isLongRunning" .) (include "telos-app.isProgressive" .) -}}true{{- end -}}
+{{- end -}}
+
+{{/*
+보조 Service·라우트를 쓰는지. detach(점진 → 롤링 1단계)면 Rollout 이 Service 를 놓게 하려고 만들지 않는다.
+한 번에 Rollout → Deployment 로 바꾸면 Rollouts 가 Service selector 에 넣은 해시가 남아 약 2초 엔드포인트가 0개다 (ADR 0035 실측 8·9)
+*/}}
+{{- define "telos-app.isCanary" -}}
+{{- if and (include "telos-app.isRollout" .) (eq .Values.workload.strategy "Canary") (not .Values.workload.progressive.detach) -}}true{{- end -}}
+{{- end -}}
+
+{{- define "telos-app.isBlueGreen" -}}
+{{- if and (include "telos-app.isRollout" .) (eq .Values.workload.strategy "BlueGreen") (not .Values.workload.progressive.detach) -}}true{{- end -}}
+{{- end -}}
+
+{{/* 블루그린 미리보기 호스트. 테넌트 와일드카드 리스너·인증서(*.<tenant>.<appsDomain>) 안이다 */}}
+{{- define "telos-app.previewHost" -}}
+{{- printf "%s-preview.%s.%s" .Values.global.app .Values.global.tenant .Values.global.appsDomain -}}
+{{- end -}}
+
+{{/* 카나리 단계 프리셋. 사용자는 단계를 직접 쓰지 않는다 (ADR 0014 자유 입력 금지) */}}
+{{- define "telos-app.canarySteps" -}}
+{{- $weights := dict "standard" (list 20 50) "fast" (list 50) -}}
+{{- $pause := dict -}}
+{{- if not .Values.workload.progressive.manualGate -}}{{- $pause = dict "duration" "2m" -}}{{- end -}}
+{{- $steps := list -}}
+{{- range (get $weights .Values.workload.progressive.preset) -}}
+{{- $steps = append $steps (dict "setWeight" .) -}}
+{{- $steps = append $steps (dict "pause" $pause) -}}
+{{- end -}}
+{{- toYaml $steps -}}
 {{- end -}}
 
 {{/* 차트가 직접 넣는 환경변수 이름. 사용자 env 와 겹치면 실패시킨다 (_validate.tpl) */}}

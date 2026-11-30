@@ -68,7 +68,16 @@
       "properties": {
         "type": { "type": "string", "enum": ["service", "worker", "cronjob"] },
         "replicas": { "$ref": "#/definitions/nonNegInt" },
-        "strategy": { "type": "string", "enum": ["RollingUpdate", "Recreate"] },
+        "strategy": { "type": "string", "enum": ["RollingUpdate", "Recreate", "BlueGreen", "Canary"] },
+        "progressive": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "preset": { "type": "string", "enum": ["standard", "fast"] },
+            "manualGate": { "type": "boolean" },
+            "detach": { "type": "boolean" }
+          }
+        },
         "command": { "type": "array", "items": { "type": "string" } },
         "args": { "type": "array", "items": { "type": "string" } },
         "cronjob": {

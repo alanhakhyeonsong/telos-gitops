@@ -1,7 +1,8 @@
 {{- include "telos-app.validate" . }}
 {{- if include "telos-app.isDeployment" . }}
 {{- $v := .Values }}
-# service, worker 공용 Deployment. 롤아웃은 무중단(maxUnavailable 0)을 기본으로 한다 (design.md §4.4)
+# service, worker 공용 Deployment. 롤아웃은 무중단(maxUnavailable 0)을 기본으로 한다 (design.md §4.4).
+# 점진 배포(BlueGreen·Canary)면 만들지 않고 rollout.yaml 이 Rollout 을 만든다. 바꿀 때 ApplicationSet PruneLast 가 Rollout Healthy 뒤 이 Deployment 를 지운다
 apiVersion: apps/v1
 kind: Deployment
 metadata:
