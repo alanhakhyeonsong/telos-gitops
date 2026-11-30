@@ -1,4 +1,4 @@
-# viewer + 빌드, Alpha·Beta 롤백, 런타임 로그·관측 조회. Prod 롤백은 Allow 를 주지 않는다 (계층 역할에는 Deny 를 두지 않는다)
+# viewer + 빌드, Alpha·Beta 롤백, 점진 배포 진행(Alpha·Beta)·중단(모든 대상 환경)·전략 변경(Alpha), 런타임 로그·관측 조회. Prod 롤백은 Allow 를 주지 않는다 (계층 역할에는 Deny 를 두지 않는다)
 apiVersion: iam.telos.io/v1
 kind: Role
 metadata: { name: developer }
@@ -10,3 +10,14 @@ statements:
   - effect: Allow
     actions: ["deploy:Rollback"]
     resources: ["trn:telos:alpha:*:app/*", "trn:telos:beta:*:app/*"]
+  # 점진 배포 (ADR 0035, design.md §4.5). 진행·전환은 Alpha·Beta, 중단은 위험을 줄이는 동작이라 모든 대상 환경.
+  # 전략 변경(app:Configure)은 Alpha 만. Management(mgmt)는 점진 배포 대상이 아니라 넣지 않는다
+  - effect: Allow
+    actions: ["deploy:Advance"]
+    resources: ["trn:telos:alpha:*:app/*", "trn:telos:beta:*:app/*"]
+  - effect: Allow
+    actions: ["deploy:Abort"]
+    resources: ["trn:telos:alpha:*:app/*", "trn:telos:beta:*:app/*", "trn:telos:prod:*:app/*"]
+  - effect: Allow
+    actions: ["app:Configure"]
+    resources: ["trn:telos:alpha:*:app/*"]

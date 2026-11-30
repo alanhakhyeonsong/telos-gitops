@@ -1,4 +1,4 @@
-# developer + 승격, Prod 롤백 (Beta·Prod 는 PR 생성까지. 병합은 보호 브랜치 승인자) (2026-11-23 결정)
+# developer + 승격, Prod 롤백·점진 배포 진행, Beta·Prod 전략 변경 (Beta·Prod 는 PR 생성까지. 병합은 보호 브랜치 승인자) (2026-11-23 결정)
 # Management(mgmt) 롤백: 플랫폼 테넌트(포털 자신)의 자동 배포 환경이라 즉시 커밋이다. Management 에는 platform 테넌트만 배포된다(프로비저너 검사) (2026-11-27, 백로그 4.2)
 apiVersion: iam.telos.io/v1
 kind: Role
@@ -11,3 +11,10 @@ statements:
   - effect: Allow
     actions: ["deploy:Rollback"]
     resources: ["trn:telos:prod:*:app/*", "trn:telos:mgmt:*:app/*"]
+  # 점진 배포 (ADR 0035): Prod 진행·전환, Beta·Prod 전략 변경(PR 까지). 중단은 developer 에서 물려받는다
+  - effect: Allow
+    actions: ["deploy:Advance"]
+    resources: ["trn:telos:prod:*:app/*"]
+  - effect: Allow
+    actions: ["app:Configure"]
+    resources: ["trn:telos:beta:*:app/*", "trn:telos:prod:*:app/*"]
