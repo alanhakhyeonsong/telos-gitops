@@ -101,10 +101,11 @@ alloy:
       }
 
       // node-exporter·kube-state-metrics (같은 네임스페이스 Service, 이 노드 것만 의미가 있지만 노드가 1대다)
+      // Argo Rollouts 컨트롤러 지표 argo-rollouts-metrics:8090 (점진 배포, ADR 0035. 2026-11-30 추가)
       discovery.kubernetes "observability" {
         role = "endpoints"
         namespaces {
-          names = ["telos-observability"]
+          names = ["telos-observability", "telos-argo-rollouts"]
         }
       }
 
@@ -113,8 +114,14 @@ alloy:
         rule {
           source_labels = ["__meta_kubernetes_service_name", "__meta_kubernetes_endpoint_port_name"]
           separator     = ";"
-          regex         = "(node-exporter-prometheus-node-exporter;metrics|kube-state-metrics;http)"
+          regex         = "(node-exporter-prometheus-node-exporter;metrics|kube-state-metrics;http|argo-rollouts-metrics;metrics)"
           action        = "keep"
+        }
+        rule {
+          source_labels = ["__meta_kubernetes_service_name"]
+          regex         = "argo-rollouts-metrics"
+          target_label  = "job"
+          replacement   = "argo-rollouts"
         }
         rule {
           source_labels = ["__meta_kubernetes_service_name"]
