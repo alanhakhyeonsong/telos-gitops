@@ -66,8 +66,9 @@ telos.io/app: {{ .Values.global.app }}
 {{- end -}}
 
 {{/*
-보조 Service·라우트를 쓰는지. detach(점진 → 롤링 1단계)면 Rollout 이 Service 를 놓게 하려고 만들지 않는다.
-한 번에 Rollout → Deployment 로 바꾸면 Rollouts 가 Service selector 에 넣은 해시가 남아 약 2초 엔드포인트가 0개다 (ADR 0035 실측 8·9)
+Rollout 이 보조 Service·트래픽 라우팅을 쓰는지. detach(점진 → 롤링 1단계)면 Rollout 이 Service 를 놓게 하려고 참조하지 않는다.
+한 번에 Rollout → Deployment 로 바꾸면 Rollouts 가 Service selector 에 넣은 해시가 남아 약 2초 엔드포인트가 0개다 (ADR 0035 실측 8·9).
+<app>-canary Service 와 HTTPRoute 모양은 이 값이 아니라 telos-app.hasCanaryService 를 따른다 (0.6.0)
 */}}
 {{- define "telos-app.isCanary" -}}
 {{- if and (include "telos-app.isRollout" .) (eq .Values.workload.strategy "Canary") (not .Values.workload.progressive.detach) -}}true{{- end -}}
@@ -75,6 +76,17 @@ telos.io/app: {{ .Values.global.app }}
 
 {{- define "telos-app.isBlueGreen" -}}
 {{- if and (include "telos-app.isRollout" .) (eq .Values.workload.strategy "BlueGreen") (not .Values.workload.progressive.detach) -}}true{{- end -}}
+{{- end -}}
+
+{{/*
+<app>-canary Service 를 만드는지 (0.6.0). route.enabled 면 전략과 무관하게 늘 만들고 HTTPRoute 도 늘 backendRef 두 개다.
+전략을 바꿔도 HTTPRoute 모양이 같아 Rollout 이 동기화가 HTTPRoute 를 적용하기를 기다리는 관계가 없다 (ADR 0035 실측 14·16).
+route 가 없으면 카나리만 만든다 (Pod 수로 나눈다)
+*/}}
+{{- define "telos-app.hasCanaryService" -}}
+{{- if eq .Values.workload.type "service" -}}
+{{- if or .Values.route.enabled (include "telos-app.isCanary" .) -}}true{{- end -}}
+{{- end -}}
 {{- end -}}
 
 {{/* 블루그린 미리보기 호스트. 테넌트 와일드카드 리스너·인증서(*.<tenant>.<appsDomain>) 안이다 */}}

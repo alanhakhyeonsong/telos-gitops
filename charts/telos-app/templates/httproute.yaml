@@ -31,20 +31,20 @@ spec:
         - path:
             type: {{ .pathType | default "PathPrefix" }}
             value: {{ .path | quote }}
-      # 기본값(group, kind, weight)을 모두 적는다 (위 parentRefs 주석). 카나리는 stable·canary 두 개이고 weight 는 Rollouts 가 바꾼다
+      # 기본값(group, kind, weight)을 모두 적는다 (위 parentRefs 주석).
+      # 전략과 무관하게 늘 stable·canary 두 개다 (0.6.0). 카나리에서는 weight 를 Rollouts 가 바꾸고, 그 밖에는 canary 가 0 이라 트래픽이 없다.
+      # 전략을 바꿔도 HTTPRoute 가 바뀌지 않아, 동기화가 이 객체를 건너뛰어도 카나리 Rollout 이 backendRef 를 찾지 못해 멈추는 일이 없다 (ADR 0035 실측 14·16)
       backendRefs:
         - group: ""
           kind: Service
           name: {{ $name }}
           port: {{ $v.service.port }}
-          weight: {{ if include "telos-app.isCanary" $ }}100{{ else }}1{{ end }}
-        {{- if include "telos-app.isCanary" $ }}
+          weight: 100
         - group: ""
           kind: Service
           name: {{ $name }}-canary
           port: {{ $v.service.port }}
           weight: 0
-        {{- end }}
       {{- with $v.route.timeouts }}
       timeouts:
         {{- toYaml . | nindent 8 }}

@@ -1,4 +1,4 @@
-# service + HTTPRoute(기본 호스트) + HPA + PodMonitor
+# service + HTTPRoute(기본 호스트, 0.6.0 부터 <app>·<app>-canary 두 backendRef 100/0) + HPA + PodMonitor
 global: { tenant: team-sample, app: sample-app, clusterId: alpha, appsDomain: apps.telos.internal }
 image:
   repository: harbor.telos.internal/team-sample/sample-app

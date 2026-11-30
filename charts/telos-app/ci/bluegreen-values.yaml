@@ -1,4 +1,4 @@
-# 블루그린 (0.5.0): Rollout + active·preview Service + 미리보기 HTTPRoute
+# 블루그린 (0.5.0): Rollout + active·preview Service + 미리보기 HTTPRoute. 0.6.0 부터 <app>-canary 와 두 backendRef(100/0) 운영 HTTPRoute 도 있다
 global: { tenant: team-sample, app: sample-app, clusterId: alpha, appsDomain: apps.telos.internal }
 image:
   repository: harbor.telos.internal/team-sample/sample-app
