@@ -1,0 +1,55 @@
+{{- include "telos-app.validate" . }}
+{{- if include "telos-app.isRollout" . }}
+{{- $v := .Values }}
+{{- $p := $v.workload.progressive }}
+{{- $name := include "telos-app.fullname" . }}
+# 점진 배포 Rollout (0.5.0, ADR 0035, design.md §4.5). Pod 템플릿은 Deployment 와 같다.
+# 진행·전환·중단은 포털이 Argo CD resource action(resume, promote-full, abort)으로 한다. 원하는 상태(이미지)는 Git 이다
+apiVersion: argoproj.io/v1alpha1
+kind: Rollout
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "telos-app.labels" . | nindent 4 }}
+spec:
+  {{- if not $v.autoscaling.enabled }}
+  replicas: {{ $v.workload.replicas }}
+  {{- end }}
+  revisionHistoryLimit: 3
+  progressDeadlineSeconds: 600
+  selector:
+    matchLabels:
+      {{- include "telos-app.selectorLabels" . | nindent 6 }}
+  template:
+    {{- include "telos-app.podTemplate" . | nindent 4 }}
+  strategy:
+    {{- if include "telos-app.isBlueGreen" . }}
+    blueGreen:
+      activeService: {{ $name }}
+      previewService: {{ $name }}-preview
+      # manualGate 면 포털 "전환"(promote-full)을 기다린다
+      autoPromotionEnabled: {{ not $p.manualGate }}
+      scaleDownDelaySeconds: 30
+    {{- else if include "telos-app.isCanary" . }}
+    canary:
+      stableService: {{ $name }}
+      canaryService: {{ $name }}-canary
+      maxSurge: 25%
+      maxUnavailable: 0
+      {{- if $v.route.enabled }}
+      # 비율은 HTTPRoute weight 로 나눈다 (Gateway API 플러그인). ApplicationSet 이 weight 를 비교에서 빼고 OutOfSync 리소스만 적용한다 (실측 1~4, 11·12)
+      trafficRouting:
+        plugins:
+          argoproj-labs/gatewayAPI:
+            httpRoute: {{ $name }}
+            namespace: {{ .Release.Namespace }}
+      {{- end }}
+      steps:
+        {{- include "telos-app.canarySteps" . | nindent 8 }}
+    {{- else }}
+    # detach: 점진 → 롤링 전환 1단계. Service·라우트를 놓아 Rollouts 가 selector 해시를 거두게 한다 (실측 9)
+    canary:
+      maxSurge: 25%
+      maxUnavailable: 0
+    {{- end }}
+{{- end }}

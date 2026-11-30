@@ -1,5 +1,5 @@
 {{- include "telos-app.validate" . }}
-{{- if and .Values.autoscaling.enabled (include "telos-app.isDeployment" .) }}
+{{- if and .Values.autoscaling.enabled (include "telos-app.isLongRunning" .) }}
 {{- $a := .Values.autoscaling }}
 # 앱 컨테이너(app) CPU 만 본다. 사이드카가 붙어도 사용률이 섞이지 않는다 (ContainerResource)
 apiVersion: autoscaling/v2
@@ -10,8 +10,13 @@ metadata:
     {{- include "telos-app.labels" . | nindent 4 }}
 spec:
   scaleTargetRef:
+    {{- if include "telos-app.isRollout" . }}
+    apiVersion: argoproj.io/v1alpha1
+    kind: Rollout
+    {{- else }}
     apiVersion: apps/v1
     kind: Deployment
+    {{- end }}
     name: {{ include "telos-app.fullname" . }}
   minReplicas: {{ $a.minReplicas }}
   maxReplicas: {{ $a.maxReplicas }}

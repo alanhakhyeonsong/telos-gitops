@@ -27,6 +27,10 @@ values 검증. 모든 템플릿 맨 위에서 부른다. 스키마(values.schema
 {{- /* 워크로드 */ -}}
 {{- if not (has $v.workload.type (list "service" "worker" "cronjob")) -}}{{- fail (printf "workload.type 은 service, worker, cronjob 중 하나입니다: %q" $v.workload.type) -}}{{- end -}}
 {{- if and (eq $v.workload.type "cronjob") (not $v.workload.cronjob.schedule) -}}{{- fail "workload.type 이 cronjob 이면 workload.cronjob.schedule 이 필요합니다" -}}{{- end -}}
+{{- /* 점진 배포 (0.5.0, ADR 0035) */ -}}
+{{- if and (has $v.workload.strategy (list "BlueGreen" "Canary")) (ne $v.workload.type "service") -}}{{- fail (printf "workload.strategy %s 는 workload.type 이 service 일 때만 쓸 수 있습니다 (현재 %s)" $v.workload.strategy $v.workload.type) -}}{{- end -}}
+{{- if and $v.workload.progressive.detach (not (has $v.workload.strategy (list "BlueGreen" "Canary"))) -}}{{- fail "workload.progressive.detach 는 workload.strategy 가 BlueGreen·Canary 일 때만 씁니다 (점진 → 롤링 전환 1단계)" -}}{{- end -}}
+{{- if and (eq $v.workload.strategy "BlueGreen") $v.route.enabled (not $g.appsDomain) -}}{{- fail "BlueGreen 미리보기 주소(<app>-preview.<tenant>.<appsDomain>)에 global.appsDomain 이 필요합니다" -}}{{- end -}}
 {{- if and $v.route.enabled (ne $v.workload.type "service") -}}{{- fail (printf "route.enabled 는 workload.type 이 service 일 때만 쓸 수 있습니다 (현재 %s)" $v.workload.type) -}}{{- end -}}
 {{- if and $v.route.enabled (not $v.route.hostnames) (not $g.appsDomain) -}}{{- fail "route.enabled 인데 route.hostnames 와 global.appsDomain 이 모두 비어 있습니다" -}}{{- end -}}
 {{- if $v.autoscaling.enabled -}}

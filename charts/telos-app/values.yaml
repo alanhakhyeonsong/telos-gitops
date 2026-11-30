@@ -35,8 +35,17 @@ workload:
   # cronjob: CronJob
   type: service
   replicas: 2
-  # RollingUpdate(maxSurge 25%, maxUnavailable 0) | Recreate
+  # RollingUpdate(maxSurge 25%, maxUnavailable 0) | Recreate | BlueGreen | Canary
+  # BlueGreen·Canary 는 service 만이고 Deployment 대신 Argo Rollouts Rollout 을 만든다 (0.5.0, ADR 0035, design.md §4.5).
+  # 보통 사람이 아니라 포털이 apps/<app>/values-strategy.yaml 에 쓴다
   strategy: RollingUpdate
+  progressive:
+    # 카나리 단계: standard(20% → 정지 → 50% → 정지 → 100%), fast(50% → 정지 → 100%). 블루그린은 쓰지 않는다
+    preset: standard
+    # true: 정지마다 포털 "다음 단계"·블루그린 "전환"을 기다린다. false: 카나리는 2분 뒤 자동 진행, 블루그린은 자동 전환
+    manualGate: true
+    # 점진 → 롤링 전환 1단계(포털이 쓴다). Rollout 에서 Service·라우트를 놓는다. 다음 단계에서 strategy 를 RollingUpdate 로 바꾼다
+    detach: false
   command: []
   args: []
   cronjob:
